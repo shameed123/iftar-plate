@@ -341,7 +341,7 @@ const s = StyleSheet.create({
   chip: { ...glass.control, ...glass.frost, minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   selectedChip: glass.selected,
   radio: { ...glass.control, ...glass.frost, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10 },
-  pickupSummary: { ...glass.panel, borderRadius: 11 },
+  pickupSummary: { ...glass.control, borderRadius: 12 },
   summaryButton: { ...common.row, gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   expandedSummaryButton: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   pickupDetails: { gap: 12, padding: 10, borderTopWidth: 1, borderTopColor: c.line },
