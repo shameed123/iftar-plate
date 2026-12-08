@@ -3,6 +3,7 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Rect } from 'react-native-svg';
 import { common, c, font, glass } from '../theme';
 import { Geometry, GlassBackdrop } from './decor';
 import { FrostedView, GlassScene } from './frosted-view';
@@ -59,7 +60,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           const active = selected === tab.route;
           return <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: active }}
             onPress={() => { if (pathname !== tab.route || (tab.route === '/offer' && id)) router.replace(tab.route); }} style={s.tab}>
-            <View style={[s.tabIcon, active && s.activeTabIcon]}>
+            <View style={[s.tabIcon, active && Platform.OS === 'web' && s.activeTabIcon]}>
+              {active && Platform.OS !== 'web' ? <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 52 28"
+                pointerEvents="none" accessible={false} aria-hidden>
+                <Rect x={0.5} y={0.5} width={51} height={27} rx={13.5} fill={glass.tint} stroke={c.line} />
+              </Svg> : null}
               <Icon name={active ? tab.activeIcon : tab.icon} size={21} color={active ? c.rust : c.muted} />
             </View>
             <Type style={[s.navLabel, active && s.activeNavLabel]}>{tab.label}</Type>

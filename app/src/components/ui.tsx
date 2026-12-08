@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { c, common, font, glass } from '../theme';
 import { FrostedView } from './frosted-view';
 
@@ -67,11 +67,23 @@ export function IconButton({ label, name, onPress, active = false }: { label: st
   </Pressable>;
 }
 
-export function Field({ label, hint, icon, multiline, style, ...props }: TextInputProps & { label: string; hint?: string; icon?: IconName }) {
+export function Field({ label, hint, icon, multiline, secureTextEntry, style, ...props }: TextInputProps & { label: string; hint?: string; icon?: IconName }) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const showPasswordToggle = secureTextEntry && Platform.OS !== 'web';
+  const input = <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor={c.muted}
+    secureTextEntry={secureTextEntry && !(showPasswordToggle && passwordVisible)}
+    style={[showPasswordToggle ? styles.passwordInput : styles.input, multiline && styles.multiline, style]} />;
   return <View style={{ gap: 5 }}>
     {icon ? <IconLabel icon={icon}>{label}</IconLabel> : <Type variant="label">{label}</Type>}
-    <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor={c.muted}
-      style={[styles.input, multiline && styles.multiline, style]} />
+    {showPasswordToggle ? <View style={styles.passwordField}>
+      {input}
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+        onPress={() => setPasswordVisible((visible) => !visible)}
+        style={({ pressed }) => [styles.passwordToggle, pressed && styles.pressed]}>
+        <Icon name={passwordVisible ? 'eye-off-outline' : 'eye-outline'} />
+      </Pressable>
+    </View> : input}
     {hint ? <Type variant="small">{hint}</Type> : null}
   </View>;
 }
@@ -126,6 +138,9 @@ const styles = StyleSheet.create({
   iconButton: { ...glass.control, ...glass.frost, width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   activeIconButton: { backgroundColor: glass.tint },
   input: { ...glass.control, ...glass.frost, minHeight: 46, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, color: c.ink, fontFamily: font.body, fontSize: 16 },
+  passwordField: { ...glass.control, minHeight: 46, borderRadius: 12, flexDirection: 'row' },
+  passwordInput: { flex: 1, minWidth: 0, paddingStart: 12, paddingVertical: 10, color: c.ink, fontFamily: font.body, fontSize: 16 },
+  passwordToggle: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   multiline: { minHeight: 92, textAlignVertical: 'top' },
   segments: { flexDirection: 'row', gap: 12 },
   segment: {

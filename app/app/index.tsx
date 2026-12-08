@@ -1,55 +1,113 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { localDay, request, showError, type AvailableListing } from '../src/api';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { localDay, request, showError, type AvailableListing, type MapCenter } from '../src/api';
 import { CrescentScene } from '../src/components/decor';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
 import { ZipAreaMap } from '../src/components/neighborhood-map';
-import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type } from '../src/components/ui';
+import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { c, common, font, glass } from '../src/theme';
-import { sortByDistance, useBrowseLocation } from '../src/location';
+import { distanceInMiles, useBrowseLocation } from '../src/location';
 
 const displayOptions = [{ value: 'list', label: 'List', icon: 'list-outline' }, { value: 'map', label: 'Map', icon: 'map-outline' }] as const;
+const nearbyMiles = 25;
+const zipPattern = /^\d{5}$/;
+const emptyListings: AvailableListing[] = [];
+
+function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, ...props }: Pick<TextInputProps, 'placeholder' | 'returnKeyType' | 'onSubmitEditing'> & {
+  label: string;
+  icon: IconName;
+  value: string;
+  onChangeText: (value: string) => void;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+}) {
+  const [focused, setFocused] = useState(false);
+  return <FrostedView style={[s.search, focused && s.searchFocused]}>
+    <Icon name={icon} />
+    <TextInput {...props} ref={inputRef} style={s.searchInput} accessibilityLabel={label} placeholder={placeholder}
+      placeholderTextColor={c.muted} maxLength={100} value={value}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChangeText={onChangeText} />
+    {value ? <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label.toLowerCase()}`} onPress={() => onChangeText('')} hitSlop={7}>
+      <Icon name="close" size={17} />
+    </Pressable> : null}
+  </FrostedView>;
+}
 
 export default function BrowseScreen() {
-  const { position, locationMessage, locating, useCurrentLocation } = useBrowseLocation();
-  const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [query, setQuery] = useState('');
+  const { position, locationMessage, locating, useCurrentLocation, clearLocation } = useBrowseLocation();
+  const locationInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const [mealQuery, setMealQuery] = useState('');
+  const [locationQuery, setLocationQuery] = useState('');
   const [display, setDisplay] = useState<'list' | 'map'>('list');
   const [day, setDay] = useState('');
   const [dateInput, setDateInput] = useState('');
   const [filterError, setFilterError] = useState('');
-  const [zip, setZip] = useState('');
   const [zipInput, setZipInput] = useState('');
   const [pinned, setPinned] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [plates, setPlates] = useState<AvailableListing[]>([]);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<{ search: string; listings?: AvailableListing[]; error?: string }>();
+  const [zipLookup, setZipLookup] = useState<{ zip: string; center: MapCenter | null }>();
   const [refresh, setRefresh] = useState(0);
+  const meal = mealQuery.trim();
+  const place = locationQuery.trim();
+  const activeZip = zipPattern.test(place) ? place : '';
+  const city = activeZip ? '' : place;
+  const nearbyPosition = place ? undefined : position;
+  const locatingNearby = locating && !place;
+  const params = new URLSearchParams();
+  if (meal) params.set('meal', meal);
+  if (city) params.set('city', city);
+  if (day) params.set('date', day);
+  if (activeZip) params.set('zip', activeZip);
+  const search = params.toString();
+  const matchingResult = result?.search === search ? result : undefined;
+  const plates = matchingResult?.listings ?? emptyListings;
+  const error = matchingResult?.error;
+  const loading = !matchingResult || locatingNearby;
+  const mapZip = display === 'map' ? activeZip : '';
+  const mapZipLookup = zipLookup?.zip === mapZip ? zipLookup : undefined;
+  const mapZipCenter = mapZip ? mapZipLookup?.center ?? plates.find((plate) => plate.mapCenter)?.mapCenter ?? undefined : undefined;
 
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      setLoading(true);
-      setError('');
-      const params = new URLSearchParams();
-      if (query.trim()) params.set('q', query.trim());
-      if (day) params.set('date', day);
-      if (zip) params.set('zip', zip);
-      void request<AvailableListing[]>(`/listings?${params.toString()}`, { signal: controller.signal })
-        .then(setPlates)
-        .catch((err) => { if (!controller.signal.aborted) setError(showError(err)); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, query ? 180 : 0);
+      void request<AvailableListing[]>(`/listings?${search}`, { signal: controller.signal })
+        .then((listings) => { if (!controller.signal.aborted) setResult({ search, listings }); })
+        .catch((err) => { if (!controller.signal.aborted) setResult({ search, error: showError(err) }); });
+    }, meal || city ? 180 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, day, zip, refresh]));
+  }, [search, meal, city, refresh]));
 
-  const ordered = useMemo(() => position ? [...plates].sort((a, b) => sortByDistance(position, a.mapCenter) - sortByDistance(position, b.mapCenter)) : plates, [plates, position]);
+  useEffect(() => {
+    if (!mapZip) return;
+    const controller = new AbortController();
+    void request<MapCenter | null>(`/zip-codes/${mapZip}/center`, { signal: controller.signal })
+      .then((center) => { if (!controller.signal.aborted) setZipLookup({ zip: mapZip, center }); })
+      .catch(() => { if (!controller.signal.aborted) setZipLookup({ zip: mapZip, center: null }); });
+    return () => controller.abort();
+  }, [mapZip]);
+
+  const ordered = useMemo(() => {
+    if (!nearbyPosition) return plates;
+    return plates.map((plate) => ({ plate, distance: distanceInMiles(nearbyPosition, plate.mapCenter) }))
+      .filter(({ distance }) => distance <= nearbyMiles)
+      .sort((a, b) => a.distance - b.distance)
+      .map(({ plate }) => plate);
+  }, [plates, nearbyPosition]);
   const filtered = display === 'map' && pinned ? ordered.filter((plate) => plate.pickupZip === pinned) : ordered;
-  const reset = () => { setQuery(''); setDay(''); setZip(''); setPinned(''); };
+  const reset = () => { setMealQuery(''); setLocationQuery(''); setDay(''); setPinned(''); };
+
+  function changeLocation(value: string) {
+    setLocationQuery(value);
+    setPinned('');
+  }
+
+  function searchNearby() {
+    setLocationQuery('');
+    setPinned('');
+    if (!position) void useCurrentLocation();
+  }
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
     <FrostedView style={s.welcome}>
@@ -57,40 +115,53 @@ export default function BrowseScreen() {
       <Type variant="title" style={s.welcomeTitle}>Find an iftar</Type>
       <Type>A warm meal, shared nearby.</Type>
     </FrostedView>
-    <View style={s.searchRow}>
-      <FrostedView style={[s.search, searchFocused && s.searchFocused]}>
-        <Icon name="search-outline" />
-        <TextInput ref={searchInput} style={s.searchInput} accessibilityLabel="Search by meal, city, or ZIP" placeholder="Search by meal, city, or ZIP"
-          placeholderTextColor={c.muted} maxLength={100} value={query} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} onChangeText={(value) => { setPinned(''); setQuery(value); }} />
-        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={7}><Icon name="close" size={17} /></Pressable> : null}
-      </FrostedView>
-      <IconButton label="Filter plates by ZIP or date" name={day || zip ? 'filter' : 'options-outline'} active={Boolean(day || zip)}
-        onPress={() => { setDateInput(day); setZipInput(zip); setFilterError(''); setFiltersOpen(true); }} />
+    <View style={s.searchFields}>
+      <View style={s.searchRow}>
+        <SearchField label="Meal" placeholder="Search by meal" icon="search-outline" value={mealQuery}
+          returnKeyType="next" onSubmitEditing={() => locationInput.current?.focus()}
+          onChangeText={(value) => { setMealQuery(value); setPinned(''); }} />
+      </View>
+      <View style={s.searchRow}>
+        <SearchField label="City or ZIP" placeholder="City or ZIP" icon="location-outline" value={locationQuery}
+          inputRef={locationInput} returnKeyType="search" onChangeText={changeLocation} />
+        <IconButton label="Filter plates by ZIP or date" name={day || activeZip ? 'filter' : 'options-outline'} active={Boolean(day || activeZip)}
+          onPress={() => { setDateInput(day); setZipInput(activeZip); setFilterError(''); setFiltersOpen(true); }} />
+      </View>
     </View>
     <Segments options={[...displayOptions]} value={display} onChange={setDisplay} />
-    {position ? <IconLabel icon="navigate-outline" variant="small">Showing the closest plates first.</IconLabel> :
+    {nearbyPosition ? <View style={common.spread}>
+      <IconLabel icon="navigate-outline" variant="small">Within about {nearbyMiles} miles</IconLabel>
+      <Pressable accessibilityRole="button" onPress={() => { clearLocation(); setPinned(''); }}>
+        <Type variant="label" style={s.reset}>Show all locations</Type>
+      </Pressable>
+    </View> : <View style={common.spread}>
       <Button label={locating ? 'Finding your location…' : 'Use my location'} tone="outline" icon="navigate-outline"
-        disabled={locating} onPress={() => { void useCurrentLocation(); }} style={s.locationButton} />}
-    {locationMessage ? <View style={s.locationHelp}>
-      <Note>{locationMessage}</Note>
-      <Button label="Search by ZIP" tone="outline" icon="search-outline" style={s.locationButton} onPress={() => searchInput.current?.focus()} />
-    </View> : null}
-    {day || zip ? <View style={common.spread}>
-      <IconLabel icon={zip ? 'location-outline' : 'calendar-outline'} variant="small">{[zip ? `ZIP ${zip}` : '', day].filter(Boolean).join(' · ')}</IconLabel>
+        disabled={locating} onPress={searchNearby} />
+      {!place && !locating ? <Type variant="small">All locations</Type> : null}
+    </View>}
+    {locationMessage && !place ? <Note>{locationMessage}</Note> : null}
+    {day || place ? <View style={common.spread}>
+      <IconLabel icon={place ? 'location-outline' : 'calendar-outline'} variant="small">{[activeZip ? `ZIP ${activeZip}` : city, day].filter(Boolean).join(' · ')}</IconLabel>
       <Pressable accessibilityRole="button" onPress={reset}><IconLabel icon="refresh-outline" textStyle={s.reset}>Reset filters</IconLabel></Pressable>
     </View> : null}
-    {error ? <View style={{ gap: 8 }}><Note error>{error}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => setRefresh((value) => value + 1)} /></View> : null}
-    {!error && display === 'map' ? <ZipAreaMap listings={ordered} position={position} selected={pinned} onSelect={setPinned} /> : null}
+    {error ? <View style={{ gap: 8 }}><Note error>{error}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => {
+      setResult(undefined);
+      setRefresh((value) => value + 1);
+    }} /></View> : null}
+    {!error && !locatingNearby && display === 'map' ? <>
+      <ZipAreaMap listings={ordered} position={nearbyPosition} zipCenter={mapZipCenter} selected={pinned} onSelect={setPinned} />
+      {mapZipLookup && !mapZipCenter && !loading ? <Note>Map location unavailable for ZIP {mapZip}.</Note> : null}
+    </> : null}
     {loading ? <Loading /> : null}
     {!loading && !error ? <>
       <IconLabel icon={display === 'map' && pinned ? 'location-outline' : 'restaurant-outline'} textStyle={s.heading}>
-        {display === 'map' && pinned ? `ZIP ${pinned}` : query || day || zip ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}
+        {display === 'map' && pinned ? `ZIP ${pinned}` : meal || day || place || nearbyPosition ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}
       </IconLabel>
       {filtered.length ? filtered.map((item) => <PlateCard key={item.id} item={item} />) : <View style={s.empty}>
         <Icon name="restaurant-outline" size={29} color={c.gold} />
-        <Type variant="sub">No plates found</Type>
-        <Type variant="small">Try another search or check again later.</Type>
-        {query || day || zip || pinned ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
+        <Type variant="sub">{nearbyPosition ? 'No nearby plates found' : 'No plates found'}</Type>
+        <Type variant="small">{nearbyPosition ? 'Try another city or ZIP.' : 'Try another search or check again later.'}</Type>
+        {meal || day || place || pinned ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
       </View>}
     </> : null}
     <Modal transparent visible={filtersOpen} animationType="fade" onRequestClose={() => setFiltersOpen(false)}>
@@ -112,8 +183,9 @@ export default function BrowseScreen() {
               setFilterError('Enter a valid date as YYYY-MM-DD.');
               return;
             }
-            if (zipInput && !/^\d{5}$/.test(zipInput)) { setFilterError('Enter a five-digit ZIP code.'); return; }
-            setDay(dateInput); setZip(zipInput); setPinned(''); setFiltersOpen(false);
+            if (zipInput && !zipPattern.test(zipInput)) { setFilterError('Enter a five-digit ZIP code.'); return; }
+            if (zipInput || activeZip) changeLocation(zipInput);
+            setDay(dateInput); setPinned(''); setFiltersOpen(false);
           }} />
         </FrostedView>
       </View>
@@ -125,12 +197,11 @@ const s = StyleSheet.create({
   welcome: { ...glass.panel, borderRadius: 17, paddingHorizontal: 17, paddingVertical: 17, overflow: 'hidden', minHeight: 103, justifyContent: 'center', backgroundColor: `${c.peach}73` },
   welcomeArt: { ...StyleSheet.absoluteFill, opacity: 0.62 },
   welcomeTitle: { color: '#552514', fontSize: 37, lineHeight: 43, marginBottom: 1 },
+  searchFields: { gap: 7 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   search: { ...glass.control, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 13, paddingHorizontal: 12 },
   searchFocused: { borderColor: c.rust, borderTopColor: c.rust, borderLeftColor: c.rust, boxShadow: `0 0 0 1px ${c.rust}` },
   searchInput: { outlineWidth: 0, flex: 1, minWidth: 0, minHeight: 43, color: c.ink, fontFamily: font.body, fontSize: 15, paddingVertical: 5 },
-  locationButton: { alignSelf: 'flex-start' },
-  locationHelp: { gap: 8 },
   heading: { color: c.rust, fontSize: 12, letterSpacing: 1.65 },
   reset: { color: c.rust },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 31, paddingHorizontal: 12 },

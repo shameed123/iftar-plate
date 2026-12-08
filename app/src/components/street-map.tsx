@@ -13,13 +13,14 @@ type Bounds = [[number, number], [number, number]];
 const tileOrigin = 'https://tiles.openfreemap.org';
 const usBounds: Bounds = [[-125, 25], [-66, 49]];
 
-function resultBounds(areas: PickupArea[]): Bounds {
-  if (!areas.length) return usBounds;
+function resultBounds(areas: PickupArea[], position?: MapCenter): Bounds {
+  const centers = position ? [position, ...areas] : areas;
+  if (!centers.length) return usBounds;
   let west = Infinity;
   let east = -Infinity;
   let south = Infinity;
   let north = -Infinity;
-  for (const { longitude, latitude } of areas) {
+  for (const { longitude, latitude } of centers) {
     const lon = longitude > 0 ? longitude - 360 : longitude;
     west = Math.min(west, lon);
     east = Math.max(east, lon);
@@ -29,14 +30,19 @@ function resultBounds(areas: PickupArea[]): Bounds {
   return [[west, south], [east, north]];
 }
 
-function fitResults(map: MapLibreMap, bounds: Bounds) {
-  map.fitBounds(bounds, { padding: { top: 35, left: 35, bottom: 35, right: 55 }, maxZoom: 12.5, duration: 0 });
+function fitResults(map: MapLibreMap, bounds: Bounds, longitude?: number, latitude?: number) {
+  if (longitude !== undefined && latitude !== undefined) {
+    map.jumpTo({ center: [longitude, latitude], zoom: 11.5 });
+  } else {
+    map.fitBounds(bounds, { padding: { top: 35, left: 35, bottom: 35, right: 55 }, maxZoom: 12.5, duration: 0 });
+  }
 }
 
-export default function StreetMap({ areas, position, selected, onSelect, embedded, mapURL }: {
+export default function StreetMap({ areas, position, zipCenter, selected, onSelect, embedded, mapURL }: {
   dom?: DOMProps;
   areas: PickupArea[];
   position?: MapCenter;
+  zipCenter?: MapCenter;
   selected: string;
   onSelect: (zip: string) => Promise<void>;
   embedded: boolean;
@@ -47,7 +53,10 @@ export default function StreetMap({ areas, position, selected, onSelect, embedde
   const [engine, setEngine] = useState<{ map: MapLibreMap; Marker: typeof MapLibreMarker }>();
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [retry, setRetry] = useState(0);
-  const [[west, south], [east, north]] = resultBounds(areas);
+  const [[west, south], [east, north]] = resultBounds(areas, position);
+  const center = zipCenter ?? (areas.length === 0 ? position : undefined);
+  const centerLongitude = center?.longitude;
+  const centerLatitude = center?.latitude;
   const latitude = position?.latitude;
   const longitude = position?.longitude;
 
@@ -90,10 +99,8 @@ export default function StreetMap({ areas, position, selected, onSelect, embedde
 
   useEffect(() => {
     if (!engine) return;
-    const { map } = engine;
-    if (longitude !== undefined && latitude !== undefined) map.jumpTo({ center: [longitude, latitude], zoom: 11.5 });
-    else fitResults(map, [[west, south], [east, north]]);
-  }, [engine, east, north, south, west, latitude, longitude]);
+    fitResults(engine.map, [[west, south], [east, north]], centerLongitude, centerLatitude);
+  }, [engine, east, north, south, west, centerLongitude, centerLatitude]);
 
   useEffect(() => {
     if (!engine) return;
@@ -137,7 +144,7 @@ export default function StreetMap({ areas, position, selected, onSelect, embedde
         <button type="button" aria-label="Zoom in on map" onClick={() => map?.zoomIn()}>+</button>
         <button type="button" aria-label="Zoom out on map" onClick={() => map?.zoomOut()}>−</button>
         <button type="button" aria-label="Fit map to results" title="Fit map to results" onClick={() => {
-          if (map) fitResults(map, [[west, south], [east, north]]);
+          if (map) fitResults(map, [[west, south], [east, north]], centerLongitude, centerLatitude);
           void onSelect('');
         }}>⤢</button>
         {latitude !== undefined && longitude !== undefined ? <button type="button" aria-label="Center map on my location" title="Center map on my location"

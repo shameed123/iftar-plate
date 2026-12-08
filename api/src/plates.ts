@@ -105,10 +105,18 @@ export async function lockListing(transaction: DbTransaction, id: string) {
   return listing;
 }
 
-export async function searchListings(query: string, zip?: string, day?: string) {
+export async function searchListings({ q, meal, city, zip, date }: {
+  q: string;
+  meal: string;
+  city: string;
+  zip?: string;
+  date?: string;
+}) {
   const stock = sql<number>`(${listings.quantity} - coalesce((select sum(${reservations.quantity}) from ${reservations}
     where ${reservations.listingId} = ${listings.id} and ${reservations.status} in ('reserved', 'picked_up')), 0))::integer`;
-  const text = query.trim().toLowerCase();
+  const text = q.trim().toLowerCase();
+  const mealText = meal.trim().toLowerCase();
+  const cityText = city.trim().replace(/,\s*(?=\w)/g, ' ').replace(/\s+/g, ' ').toLowerCase();
   const results = await db.select({ ...listingSelection, remaining: stock }).from(listings)
     .where(and(
       isNull(listings.canceledAt),
@@ -116,7 +124,9 @@ export async function searchListings(query: string, zip?: string, day?: string) 
       sql`${stock} > 0`,
       zip ? eq(listings.pickupZip, zip) : undefined,
       text ? sql`position(${text} in lower(concat_ws(' ', ${listings.title}, ${listings.description}, ${listings.pickupCity}, ${listings.pickupState}, ${listings.pickupZip}))) > 0` : undefined,
-      day ? sql`(${listings.startsAt} at time zone ${listings.timeZone})::date = ${day}::date` : undefined,
+      mealText ? sql`position(${mealText} in lower(concat_ws(' ', ${listings.title}, ${listings.description}))) > 0` : undefined,
+      cityText ? sql`position(${cityText} in lower(concat_ws(' ', ${listings.pickupCity}, ${listings.pickupState}))) > 0` : undefined,
+      date ? sql`(${listings.startsAt} at time zone ${listings.timeZone})::date = ${date}::date` : undefined,
     )).orderBy(listings.startsAt, listings.id);
   return results.map((listing) => ({ ...listing, mapCenter: zipCenter(listing.pickupZip) }));
 }

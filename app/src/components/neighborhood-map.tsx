@@ -4,9 +4,10 @@ import { apiURL, type AvailableListing, type MapCenter } from '../api';
 import { c, glass } from '../theme';
 import StreetMap, { type PickupArea } from './street-map';
 
-export function ZipAreaMap({ listings, position, selected, onSelect }: {
+export function ZipAreaMap({ listings, position, zipCenter, selected, onSelect }: {
   listings: AvailableListing[];
   position?: MapCenter;
+  zipCenter?: MapCenter;
   selected: string;
   onSelect: (zip: string) => void;
 }) {
@@ -22,7 +23,7 @@ export function ZipAreaMap({ listings, position, selected, onSelect }: {
   }, [listings]);
 
   return <View style={styles.frame}>
-    <StreetMap areas={areas} position={position} selected={selected} onSelect={async (zip) => onSelect(zip)}
+    <StreetMap areas={areas} position={position} zipCenter={zipCenter} selected={selected} onSelect={async (zip) => onSelect(zip)}
       embedded={Platform.OS !== 'web'} mapURL={`${apiURL}/api/map`} dom={{ style: styles.webview, scrollEnabled: false }} />
   </View>;
 }

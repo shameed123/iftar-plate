@@ -72,7 +72,13 @@ async function json(c: Context) {
 }
 
 const uuid = (c: Context) => z.uuid().parse(c.req.param('id'));
-const searchInput = z.object({ q: z.string().max(100).default(''), zip: z.string().regex(/^\d{5}$/).optional(), date: z.iso.date().optional() });
+const searchInput = z.object({
+  q: z.string().max(100).default(''),
+  meal: z.string().max(100).default(''),
+  city: z.string().max(100).default(''),
+  zip: z.string().regex(/^\d{5}$/).optional(),
+  date: z.iso.date().optional(),
+});
 const registrationInput = z.object({
   name: z.string().trim().min(1, 'Enter your name.').max(100),
   email: z.email('Enter a valid email address.'),
@@ -124,6 +130,12 @@ app.get('/api/zip-codes/:zip', (c) => {
   return c.json(zipPlace(zip));
 });
 
+app.get('/api/zip-codes/:zip/center', (c) => {
+  const zip = z.string().regex(/^\d{5}$/).parse(c.req.param('zip'));
+  c.header('Cache-Control', 'public, max-age=86400');
+  return c.json(zipCenter(zip));
+});
+
 app.get('/api/health', async (c) => {
   await pool.query('select 1');
   return c.json({ status: 'ok' });
@@ -134,8 +146,7 @@ app.get('/api/neighborhoods', async (c) => {
 });
 
 app.get('/api/listings', async (c) => {
-  const { q, zip, date } = searchInput.parse(c.req.query());
-  return c.json(await searchListings(q, zip, date));
+  return c.json(await searchListings(searchInput.parse(c.req.query())));
 });
 
 app.get('/api/listings/:id', async (c) => {

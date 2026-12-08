@@ -6,7 +6,7 @@ Iftar Plate helps neighbors share free iftar meals during Ramazan. Households ca
 
 ## Features
 
-- **Find meals nearby.** Browse without signing in, search by meal, city, or ZIP code, and filter by pickup date or ZIP code. Switch between list and map views, or use your location to sort meals by distance.
+- **Find meals nearby.** Browse without signing in and combine a meal search with a city or ZIP. Use your location to see meals within about 25 miles, or enter a ZIP to browse and center the map there.
 - **Offer extra plates.** Post a meal with a pickup window, plate count, and optional per-person limit. List known allergens or mark them as unknown.
 - **Arrange the handoff.** Hosts can choose doorstep pickup or ask guests to knock, add private pickup instructions, and specify how to return a pot if needed. Pickup times appear in the pickup area's local time.
 - **Reserve one or more plates.** Sign in to reserve up to the available quantity or the host's limit. Cancel before the pickup window closes to release the plates for someone else.

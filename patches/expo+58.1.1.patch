@@ -1,0 +1,120 @@
+diff --git a/node_modules/expo/build/dom/webview-wrapper.js b/node_modules/expo/build/dom/webview-wrapper.js
+index 02f713b..2a406fa 100644
+--- a/node_modules/expo/build/dom/webview-wrapper.js
++++ b/node_modules/expo/build/dom/webview-wrapper.js
+@@ -42,6 +42,7 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+     const useExpoDOMWebView = dom?.useExpoDOMWebView ?? true;
+     const webView = resolveWebView(useExpoDOMWebView);
+     const webviewRef = React.useRef(null);
++    const domReadyRef = React.useRef(false);
+     const domImperativeHandlePropsRef = React.useRef([]);
+     const source = {
+         uri: overrideUri ?? `${getBaseURL()}/${filePath}`
+@@ -49,7 +50,12 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+     const [containerStyle, setContainerStyle] = React.useState(null);
+     const { debugZeroHeightStyle, debugOnLayout } = useDebugZeroHeight(dom);
+     const emit = React.useCallback((detail)=>{
+-        webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++        const view = webviewRef.current;
++        if (!view) return;
++        // An in-flight native call can finish after its WebView has been unmounted.
++        void Promise.resolve(view.injectJavaScript(getInjectEventScript(detail))).catch((error)=>{
++            if (webviewRef.current === view) console.error(error);
++        });
+     }, [
+         webviewRef
+     ]);
+@@ -71,12 +77,15 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+     const initialPropsRef = React.useRef(smartActions);
+     // When the `marshalProps` change, emit them to the webview.
+     React.useEffect(()=>{
++        // Expo DOM pages request the latest props after registering their listener.
++        if (!overrideUri && !domReadyRef.current) return;
+         emit({
+             type: '$$props',
+             data: smartActions
+         });
+     }, [
+         emit,
++        overrideUri,
+         smartActions
+     ]);
+     return /*#__PURE__*/ React.createElement(webView, {
+@@ -96,9 +105,11 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+         allowsAirPlayForMediaPlayback: true,
+         allowsFullscreenVideo: true,
+         onContentProcessDidTerminate: ()=>{
++            domReadyRef.current = false;
+             webviewRef.current?.reload();
+         },
+         onRenderProcessGone: ()=>{
++            domReadyRef.current = false;
+             // Simulate iOS `onContentProcessDidTerminate` behavior to reload when the app is in foreground or back to foreground.
+             if (AppState.currentState === 'active') {
+                 webviewRef.current?.reload();
+@@ -154,6 +165,7 @@ const RawWebView = /*#__PURE__*/ React.forwardRef((props, ref)=>{
+                 return;
+             }
+             if (type === DOM_READY) {
++                domReadyRef.current = true;
+                 // Re-send the props the DOM side missed while the WebView was loading.
+                 emit({
+                     type: '$$props',
+diff --git a/node_modules/expo/src/dom/webview-wrapper.tsx b/node_modules/expo/src/dom/webview-wrapper.tsx
+index c9d79a4..d8b90b3 100644
+--- a/node_modules/expo/src/dom/webview-wrapper.tsx
++++ b/node_modules/expo/src/dom/webview-wrapper.tsx
+@@ -73,6 +73,7 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+   const useExpoDOMWebView = dom?.useExpoDOMWebView ?? true;
+   const webView = resolveWebView(useExpoDOMWebView);
+   const webviewRef = React.useRef<WebViewRef>(null);
++  const domReadyRef = React.useRef(false);
+   const domImperativeHandlePropsRef = React.useRef<string[]>([]);
+   const source = { uri: overrideUri ?? `${getBaseURL()}/${filePath}` };
+   const [containerStyle, setContainerStyle] = React.useState<WebViewProps['containerStyle']>(null);
+@@ -81,7 +82,12 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+ 
+   const emit = React.useCallback(
+     (detail: BridgeMessage<any>) => {
+-      webviewRef.current?.injectJavaScript(getInjectEventScript(detail));
++      const view = webviewRef.current;
++      if (!view) return;
++      // An in-flight native call can finish after its WebView has been unmounted.
++      void Promise.resolve(view.injectJavaScript(getInjectEventScript(detail))).catch((error) => {
++        if (webviewRef.current === view) console.error(error);
++      });
+     },
+     [webviewRef]
+   );
+@@ -110,8 +116,10 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+ 
+   // When the `marshalProps` change, emit them to the webview.
+   React.useEffect(() => {
++    // Expo DOM pages request the latest props after registering their listener.
++    if (!overrideUri && !domReadyRef.current) return;
+     emit({ type: '$$props', data: smartActions });
+-  }, [emit, smartActions]);
++  }, [emit, overrideUri, smartActions]);
+ 
+   return React.createElement(webView, {
+     webviewDebuggingEnabled: __DEV__,
+@@ -128,9 +136,11 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+     allowsAirPlayForMediaPlayback: true,
+     allowsFullscreenVideo: true,
+     onContentProcessDidTerminate: () => {
++      domReadyRef.current = false;
+       webviewRef.current?.reload();
+     },
+     onRenderProcessGone: () => {
++      domReadyRef.current = false;
+       // Simulate iOS `onContentProcessDidTerminate` behavior to reload when the app is in foreground or back to foreground.
+       if (AppState.currentState === 'active') {
+         webviewRef.current?.reload();
+@@ -179,6 +189,7 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
+       }
+ 
+       if (type === DOM_READY) {
++        domReadyRef.current = true;
+         // Re-send the props the DOM side missed while the WebView was loading.
+         emit({ type: '$$props', data: smartActions });
+         return;
