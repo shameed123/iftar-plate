@@ -2,11 +2,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
+import { FrostedView } from '../src/components/frosted-view';
 import { PlatePhoto } from '../src/components/plate-photo';
 import { PlateProgress } from '../src/components/plate-progress';
 import { Button, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
-import { c, common } from '../src/theme';
+import { c, common, glass } from '../src/theme';
 
 const statusCopy: Record<Status, string> = { reserved: 'Reserved', picked_up: 'Picked up', canceled: 'Canceled', expired: 'Expired' };
 const statusIcons: Record<Status, IconName> = {
@@ -86,7 +87,7 @@ export default function ActivityScreen() {
           <Icon name={showCanceled ? 'checkbox-outline' : 'square-outline'} color={c.rust} />
           <Type variant="label">Show canceled reservations</Type>
         </Pressable> : null}
-        {visiblePickups.length ? visiblePickups.map((pickup) => <View key={pickup.id} style={s.card}>
+        {visiblePickups.length ? visiblePickups.map((pickup) => <FrostedView key={pickup.id} style={s.card}>
           <PlateSummary listing={pickup.listing} label={statusCopy[pickup.status]} status={pickup.status} />
           <View style={s.section}><IconLabel icon="restaurant-outline">Quantity</IconLabel><Type>{pickup.quantity} {pickup.quantity === 1 ? 'plate' : 'plates'}</Type></View>
           {pickup.address ? <View style={s.pickup}>
@@ -101,12 +102,12 @@ export default function ActivityScreen() {
           </View> : null}
           {pickup.status === 'reserved' ? <Button tone="outline" icon="close-circle-outline" label="Cancel reservation" disabled={busy}
             onPress={() => setConfirm({ title: 'Cancel reservation?', body: 'These plates will be released for someone else to reserve.', action: `/reservations/${pickup.id}/cancel` })} /> : null}
-        </View>) : <><Note icon="bag-handle-outline">{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button icon="compass-outline" label="Find an iftar" onPress={() => router.replace('/')} /></>}
+        </FrostedView>) : <><Note icon="bag-handle-outline">{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button icon="compass-outline" label="Find an iftar" onPress={() => router.replace('/')} /></>}
       </> : null}
       {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
         const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
         const pickedUp = listing.reservations.reduce((total, item) => item.status === 'picked_up' ? total + item.quantity : total, 0);
-        return <View key={listing.id} style={s.card}>
+        return <FrostedView key={listing.id} style={s.card}>
           <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} status={listing.canceledAt ? 'canceled' : undefined} />
           <PlateProgress offered={listing.quantity} pickedUp={pickedUp} />
           {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
@@ -121,24 +122,24 @@ export default function ActivityScreen() {
             <Button tone="outline" icon="create-outline" label={listing.reservations.length ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
             <Button tone="outline" icon="close-circle-outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
           </View> : null}
-        </View>;
+        </FrostedView>;
       }) : <><Note icon="restaurant-outline">You haven’t offered any plates yet.</Note><Button icon="add-circle-outline" label="Offer a plate" onPress={() => router.replace('/offer')} /></> : null}
     </> : null}
     <Modal transparent animationType="fade" visible={Boolean(confirm)} onRequestClose={() => { if (!busy) setConfirm(undefined); }}>
-      <View style={s.backdrop}><View style={s.modal} accessibilityViewIsModal>
+      <View style={s.backdrop}><FrostedView style={s.modal} accessibilityViewIsModal>
         <View style={common.spread}><IconLabel icon="alert-circle-outline" variant="sub">{confirm?.title}</IconLabel>
           <IconButton label="Close confirmation" name="close" onPress={() => { if (!busy) setConfirm(undefined); }} /></View>
         <Type>{confirm?.body}</Type>
         <Button icon="close-circle-outline" label={busy ? 'Canceling…' : 'Yes, cancel'} disabled={busy} onPress={() => { if (confirm) void run(confirm.action); }} />
         <Button tone="outline" label="Keep it" disabled={busy} onPress={() => setConfirm(undefined)} />
-      </View></View>
+      </FrostedView></View>
     </Modal>
   </ScrollView>;
 }
 
 const s = StyleSheet.create({
   checkbox: { ...common.row, minHeight: 44, gap: 9, alignSelf: 'flex-start' },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 12, gap: 12 },
+  card: { ...glass.panel, borderRadius: 16, padding: 12, gap: 12 },
   summary: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   photo: { width: 62, height: 62, borderRadius: 9 },
   status: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 3, marginTop: 2, borderRadius: 6, backgroundColor: c.sage },
@@ -146,9 +147,9 @@ const s = StyleSheet.create({
   canceledText: { color: canceledColor },
   completedText: { color: c.green },
   section: { ...common.spread, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 },
-  pickup: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 9, padding: 10, backgroundColor: '#F5E8D6' },
+  pickup: { ...glass.control, flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 9, padding: 10, backgroundColor: glass.tint },
   reservation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  backdrop: { flex: 1, backgroundColor: '#2D1B1366', alignItems: 'center', justifyContent: 'center', padding: 17 },
-  modal: { width: '100%', maxWidth: 430, borderRadius: 19, padding: 17, gap: 12, backgroundColor: c.surface },
+  backdrop: { ...glass.frost, flex: 1, backgroundColor: glass.scrim, alignItems: 'center', justifyContent: 'center', padding: 17 },
+  modal: { ...glass.dialog, width: '100%', maxWidth: 430, borderRadius: 19, padding: 17, gap: 12 },
 });

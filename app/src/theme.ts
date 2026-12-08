@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 
 export const c = {
   paper: '#FAF4EA',
@@ -21,9 +21,56 @@ export const font = {
   bold: 'DMSans_700Bold',
 };
 
+const glassEdge = {
+  borderWidth: 1,
+  borderColor: `${c.line}D9`,
+  borderTopColor: c.white,
+  borderLeftColor: `${c.white}E6`,
+};
+
+const frost: ViewStyle & { backdropFilter?: string } = Platform.OS === 'web'
+  ? { backdropFilter: 'blur(16px) saturate(112%)' }
+  : {};
+
+export const glass = {
+  frost,
+  control: {
+    ...glassEdge,
+    backgroundColor: `${c.white}73`,
+    boxShadow: 'inset 0 1px 0 #FFFDF8B3, 0 2px 5px #69544612',
+  },
+  panel: {
+    ...glassEdge,
+    backgroundColor: '#FFFFFF1A',
+    boxShadow: 'inset 0 1px 0 #FFFDF8B3, 0 6px 18px #69544615',
+  },
+  dialog: {
+    ...glassEdge,
+    backgroundColor: `${c.surface}D9`,
+    boxShadow: 'inset 0 1px 0 #FFFDF8, 0 18px 52px #2D1B1340',
+  },
+  chrome: {
+    backgroundColor: `${c.surface}A6`,
+    boxShadow: 'inset 0 1px 0 #FFFDF8D9',
+  },
+  primary: {
+    ...glassEdge,
+    backgroundColor: '#E9B58E',
+    borderColor: `${c.gold}66`,
+    boxShadow: 'inset 0 1px 0 #FFFDF866, 0 2px 6px #69544622',
+  },
+  selected: {
+    ...glassEdge,
+    backgroundColor: `${c.peach}E6`,
+    borderColor: `${c.gold}59`,
+  },
+  tint: `${c.peach}B3`,
+  scrim: `${c.ink}66`,
+};
+
 export const common = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  page: { flex: 1, backgroundColor: c.paper },
-  content: { paddingHorizontal: 16, paddingTop: 5, paddingBottom: 24, gap: 15 },
+  page: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24, gap: 15 },
 });

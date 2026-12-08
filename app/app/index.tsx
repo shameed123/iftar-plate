@@ -3,10 +3,11 @@ import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { localDay, request, showError, type AvailableListing } from '../src/api';
 import { CrescentScene } from '../src/components/decor';
+import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
 import { ZipAreaMap } from '../src/components/neighborhood-map';
 import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type } from '../src/components/ui';
-import { c, common, font } from '../src/theme';
+import { c, common, font, glass } from '../src/theme';
 import { sortByDistance, useBrowseLocation } from '../src/location';
 
 const displayOptions = [{ value: 'list', label: 'List', icon: 'list-outline' }, { value: 'map', label: 'Map', icon: 'map-outline' }] as const;
@@ -51,22 +52,22 @@ export default function BrowseScreen() {
   const reset = () => { setQuery(''); setDay(''); setZip(''); setPinned(''); };
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
-    <View style={s.welcome}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}><CrescentScene /></View>
+    <FrostedView style={s.welcome}>
+      <View pointerEvents="none" style={s.welcomeArt}><CrescentScene /></View>
       <Type variant="title" style={s.welcomeTitle}>Find an iftar</Type>
       <Type>A warm meal, shared nearby.</Type>
-    </View>
+    </FrostedView>
     <View style={s.searchRow}>
-      <View style={[s.search, searchFocused && { borderColor: c.rust, boxShadow: '0 0 0 1px #9B3B20' }]}>
+      <FrostedView style={[s.search, searchFocused && s.searchFocused]}>
         <Icon name="search-outline" />
         <TextInput ref={searchInput} style={s.searchInput} accessibilityLabel="Search by meal, city, or ZIP" placeholder="Search by meal, city, or ZIP"
           placeholderTextColor={c.muted} maxLength={100} value={query} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} onChangeText={(value) => { setPinned(''); setQuery(value); }} />
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={7}><Icon name="close" size={17} /></Pressable> : null}
-      </View>
+      </FrostedView>
       <IconButton label="Filter plates by ZIP or date" name={day || zip ? 'filter' : 'options-outline'} active={Boolean(day || zip)}
         onPress={() => { setDateInput(day); setZipInput(zip); setFilterError(''); setFiltersOpen(true); }} />
     </View>
-    <Segments options={[...displayOptions]} value={display} onChange={setDisplay} layout="separate" />
+    <Segments options={[...displayOptions]} value={display} onChange={setDisplay} />
     {position ? <IconLabel icon="navigate-outline" variant="small">Showing the closest plates first.</IconLabel> :
       <Button label={locating ? 'Finding your location…' : 'Use my location'} tone="outline" icon="navigate-outline"
         disabled={locating} onPress={() => { void useCurrentLocation(); }} style={s.locationButton} />}
@@ -94,7 +95,7 @@ export default function BrowseScreen() {
     </> : null}
     <Modal transparent visible={filtersOpen} animationType="fade" onRequestClose={() => setFiltersOpen(false)}>
       <View style={s.backdrop}>
-        <View style={s.modal} accessibilityViewIsModal>
+        <FrostedView style={s.modal} accessibilityViewIsModal>
           <View style={common.spread}><IconLabel icon="options-outline" variant="sub">Filter plates</IconLabel><IconButton label="Close filters" name="close" onPress={() => setFiltersOpen(false)} /></View>
           <IconLabel icon="calendar-outline">Pickup date</IconLabel>
           <View style={s.chips}>
@@ -114,24 +115,26 @@ export default function BrowseScreen() {
             if (zipInput && !/^\d{5}$/.test(zipInput)) { setFilterError('Enter a five-digit ZIP code.'); return; }
             setDay(dateInput); setZip(zipInput); setPinned(''); setFiltersOpen(false);
           }} />
-        </View>
+        </FrostedView>
       </View>
     </Modal>
   </ScrollView>;
 }
 
 const s = StyleSheet.create({
-  welcome: { borderRadius: 17, paddingHorizontal: 17, paddingVertical: 17, overflow: 'hidden', minHeight: 103, justifyContent: 'center', backgroundColor: c.peach },
+  welcome: { ...glass.panel, borderRadius: 17, paddingHorizontal: 17, paddingVertical: 17, overflow: 'hidden', minHeight: 103, justifyContent: 'center', backgroundColor: `${c.peach}73` },
+  welcomeArt: { ...StyleSheet.absoluteFill, opacity: 0.62 },
   welcomeTitle: { color: '#552514', fontSize: 37, lineHeight: 43, marginBottom: 1 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderColor: c.line, borderRadius: 13, paddingHorizontal: 12, backgroundColor: c.surface },
+  search: { ...glass.control, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 13, paddingHorizontal: 12 },
+  searchFocused: { borderColor: c.rust, borderTopColor: c.rust, borderLeftColor: c.rust, boxShadow: `0 0 0 1px ${c.rust}` },
   searchInput: { outlineWidth: 0, flex: 1, minWidth: 0, minHeight: 43, color: c.ink, fontFamily: font.body, fontSize: 15, paddingVertical: 5 },
   locationButton: { alignSelf: 'flex-start' },
   locationHelp: { gap: 8 },
   heading: { color: c.rust, fontSize: 12, letterSpacing: 1.65 },
   reset: { color: c.rust },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 31, paddingHorizontal: 12 },
-  backdrop: { flex: 1, backgroundColor: '#2D1B1366', alignItems: 'center', justifyContent: 'center', padding: 17 },
-  modal: { width: '100%', maxWidth: 450, borderRadius: 19, padding: 17, gap: 12, backgroundColor: c.surface },
+  backdrop: { ...glass.frost, flex: 1, backgroundColor: glass.scrim, alignItems: 'center', justifyContent: 'center', padding: 17 },
+  modal: { ...glass.dialog, width: '100%', maxWidth: 450, borderRadius: 19, padding: 17, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
 });

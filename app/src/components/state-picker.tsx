@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FlatList, Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { stateOptions, usStates } from '../data/us-states';
-import { c, common } from '../theme';
+import { c, common, glass } from '../theme';
+import { FrostedView } from './frosted-view';
 import { Icon, IconButton, Type } from './ui';
 
 export function StatePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -17,7 +18,7 @@ export function StatePicker({ value, onChange }: { value: string; onChange: (val
     </Pressable>
     <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
       <View style={s.backdrop}>
-        <View accessibilityViewIsModal style={s.modal}>
+        <FrostedView accessibilityViewIsModal style={s.modal}>
           <View style={common.spread}>
             <Type variant="sub">Select a state</Type>
             <IconButton label="Close state picker" name="close" onPress={() => setOpen(false)} />
@@ -29,7 +30,7 @@ export function StatePicker({ value, onChange }: { value: string; onChange: (val
               {value === code ? <Icon name="checkmark" size={18} color={c.rust} /> : null}
             </Pressable>
           )} />
-        </View>
+        </FrostedView>
       </View>
     </Modal>
   </View>;
@@ -37,8 +38,8 @@ export function StatePicker({ value, onChange }: { value: string; onChange: (val
 
 const s = StyleSheet.create({
   field: { gap: 5 },
-  input: { minHeight: 46, paddingHorizontal: 13, borderWidth: 1, borderColor: c.line, borderRadius: 12, backgroundColor: c.surface },
-  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#2D1B1366' },
-  modal: { height: '70%', width: '100%', maxWidth: 440, borderRadius: 19, padding: 17, gap: 8, backgroundColor: c.surface },
+  input: { ...glass.control, minHeight: 46, paddingHorizontal: 13, borderRadius: 12 },
+  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: glass.scrim },
+  modal: { ...glass.dialog, height: '70%', width: '100%', maxWidth: 440, borderRadius: 19, padding: 17, gap: 8 },
   option: { ...common.spread, minHeight: 44, paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.line },
 });

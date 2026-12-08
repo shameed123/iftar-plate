@@ -3,8 +3,9 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { common, c, font } from '../theme';
-import { Geometry } from './decor';
+import { common, c, font, glass } from '../theme';
+import { Geometry, GlassBackdrop } from './decor';
+import { FrostedView, GlassScene } from './frosted-view';
 import { art, Brand, Button, Icon, IconButton, IconLabel, Type, type IconName } from './ui';
 
 const tabs = [
@@ -43,33 +44,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   const heroText = Math.min(83, Math.floor(heroWidth / 6.6));
 
   const phone = <View style={[s.phone, desktop && [s.frame, { width: Math.min(464, width * .38), height: Math.min(Math.max(height - 112, 585), 900) }]]}>
-    <View style={[s.appHeader, { paddingTop: desktop ? 12 : insets.top + 8 }]}>
-      <View style={s.brandRow}>
-        {pathname !== '/' && pathname !== '/offer' && pathname !== '/activity' ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
-        <Brand size={44} location={pathname === '/' ? 'United States' : undefined} />
-      </View>
-      <IconButton label="Account" name={pathname === '/account' ? 'person' : 'person-outline'} active={pathname === '/account'}
-        onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
-    </View>
-    <View style={s.routes}>{children}</View>
-    <View accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
-      {tabs.map((tab) => {
-        const active = selected === tab.route;
-        return <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: active }}
-          onPress={() => { if (pathname !== tab.route || (tab.route === '/offer' && id)) router.replace(tab.route); }} style={s.tab}>
-          <View style={[s.tabIcon, active && s.activeTabIcon]}>
-            <Icon name={active ? tab.activeIcon : tab.icon} size={21} color={active ? c.rust : c.muted} />
-          </View>
-          <Type style={[s.navLabel, active && s.activeNavLabel]}>{tab.label}</Type>
-        </Pressable>;
-      })}
-    </View>
+    <GlassScene>
+      <FrostedView style={[s.appHeader, { paddingTop: desktop ? 12 : insets.top + 8 }]}>
+        <View style={s.brandRow}>
+          {pathname !== '/' && pathname !== '/offer' && pathname !== '/activity' ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
+          <Brand size={44} location={pathname === '/' ? 'United States' : undefined} />
+        </View>
+        <IconButton label="Account" name={pathname === '/account' ? 'person' : 'person-outline'} active={pathname === '/account'}
+          onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
+      </FrostedView>
+      <View style={s.routes}>{children}</View>
+      <FrostedView accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
+        {tabs.map((tab) => {
+          const active = selected === tab.route;
+          return <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: active }}
+            onPress={() => { if (pathname !== tab.route || (tab.route === '/offer' && id)) router.replace(tab.route); }} style={s.tab}>
+            <View style={[s.tabIcon, active && s.activeTabIcon]}>
+              <Icon name={active ? tab.activeIcon : tab.icon} size={21} color={active ? c.rust : c.muted} />
+            </View>
+            <Type style={[s.navLabel, active && s.activeNavLabel]}>{tab.label}</Type>
+          </Pressable>;
+        })}
+      </FrostedView>
+    </GlassScene>
   </View>;
 
   if (!desktop) return phone;
 
   return <ScrollView style={s.desktop} contentContainerStyle={s.desktopContent}>
     <View pointerEvents="none" style={s.ornamentLayer}>
+      <GlassBackdrop wide />
       <View style={s.cornerTop}><Geometry /></View>
       <View style={s.cornerBottom}><Geometry /></View>
     </View>
@@ -96,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     </View>
     <Modal animationType="fade" visible={info} transparent onRequestClose={() => setInfo(false)}>
       <View style={s.modalBackdrop}>
-        <View accessibilityViewIsModal style={s.modal}>
+        <FrostedView accessibilityViewIsModal style={s.modal}>
           <View style={common.spread}>
             <Type variant="sub">How it works</Type>
             <IconButton label="Close how it works" name="close" onPress={() => setInfo(false)} />
@@ -106,7 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Type style={s.stepDetail}>{step.detail}</Type>
           </View>)}
           <Button icon="compass-outline" label="Browse plates" onPress={() => { setInfo(false); router.replace('/'); }} />
-        </View>
+        </FrostedView>
       </View>
     </Modal>
   </ScrollView>;
@@ -121,28 +125,28 @@ const s = StyleSheet.create({
   ornamentLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   cornerTop: { position: 'absolute', top: -88, left: -66, transform: [{ rotate: '20deg' }] },
   cornerBottom: { position: 'absolute', bottom: -69, right: -62, transform: [{ rotate: '20deg' }] },
-  infoButton: { borderColor: '#BFA38C', paddingHorizontal: 20, borderRadius: 30, minHeight: 41, backgroundColor: c.paper },
-  arch: { width: '100%', overflow: 'hidden', borderTopLeftRadius: 325, borderTopRightRadius: 325, backgroundColor: c.peach },
+  infoButton: { paddingHorizontal: 20, borderRadius: 30, minHeight: 41 },
+  arch: { width: '100%', overflow: 'hidden', borderTopLeftRadius: 325, borderTopRightRadius: 325, backgroundColor: c.peach, borderWidth: 1, borderColor: c.white, boxShadow: '0 12px 30px #69544624' },
   headline: { letterSpacing: -3.3 },
   headlineAccent: { color: c.rust, fontFamily: font.italic },
   intro: { maxWidth: 550, fontSize: 24, lineHeight: 34, marginBottom: 7, color: c.muted },
   stores: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138 },
+  store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138, boxShadow: 'inset 0 1px 0 #FFFDF84D, 0 4px 12px #69544626' },
   storeCaption: { color: '#F5E6D1', fontSize: 10, lineHeight: 13 },
   storeTitle: { color: c.white, fontFamily: font.bold, fontSize: 16, lineHeight: 20 },
   phone: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: c.paper, overflow: 'hidden', width: '100%' },
-  frame: { flexGrow: 0, flexShrink: 0, borderRadius: 51, borderWidth: 6, borderColor: '#E6C8A4', boxShadow: '0 18px 52px #87543137, 0 0 0 1px #AA8258', backgroundColor: c.paper },
+  frame: { ...glass.frost, flexGrow: 0, flexShrink: 0, borderRadius: 51, borderWidth: 6, borderColor: '#FFF9EED9', boxShadow: '0 22px 56px #6954464D, 0 0 0 1px #BB782C38, inset 0 0 0 1px #69544626', backgroundColor: '#FAF4EA80' },
   routes: { flex: 1, minHeight: 0 },
-  appHeader: { paddingHorizontal: 16, paddingBottom: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  appHeader: { ...glass.chrome, paddingHorizontal: 16, paddingBottom: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: `${c.white}BF` },
   brandRow: { ...common.row, gap: 8 },
-  nav: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line, paddingTop: 7, backgroundColor: c.surface },
+  nav: { ...glass.chrome, flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.white, paddingTop: 7 },
   tab: { flex: 1, gap: 3, minHeight: 49, alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: 52, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  activeTabIcon: { backgroundColor: c.peach },
+  activeTabIcon: { ...glass.control, backgroundColor: glass.tint },
   navLabel: { color: c.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 15 },
   activeNavLabel: { color: c.rust },
-  modalBackdrop: { flex: 1, backgroundColor: '#291A1766', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 20, backgroundColor: c.surface, gap: 14 },
+  modalBackdrop: { ...glass.frost, flex: 1, backgroundColor: glass.scrim, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modal: { ...glass.dialog, width: '100%', maxWidth: 440, padding: 22, borderRadius: 20, gap: 14 },
   step: { gap: 2 },
   stepDetail: { paddingLeft: 21 },
 });

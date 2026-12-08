@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 import { View } from 'react-native';
-import { c, font } from '../theme';
+import { c, font, glass } from '../theme';
 import type { DateTimeFieldProps } from './date-time-field';
 
 export function DateTimeField({ label, mode, value, onChange }: DateTimeFieldProps) {
@@ -15,6 +15,6 @@ export function DateTimeField({ label, mode, value, onChange }: DateTimeFieldPro
 const labelStyle: CSSProperties = { color: c.ink, fontFamily: font.bold, fontSize: 14, lineHeight: '19px' };
 const inputStyle: CSSProperties = {
   boxSizing: 'border-box', width: '100%', minWidth: 0, minHeight: 46, padding: '8px 10px',
-  border: `1px solid ${c.line}`, borderRadius: 12, backgroundColor: c.surface,
+  ...glass.control, backdropFilter: glass.frost.backdropFilter, borderStyle: 'solid', borderRadius: 12,
   color: c.ink, fontFamily: font.body, fontSize: 16,
 };

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { apiURL, type AvailableListing, type MapCenter } from '../api';
-import { c } from '../theme';
+import { c, glass } from '../theme';
 import StreetMap, { type PickupArea } from './street-map';
 
 export function ZipAreaMap({ listings, position, selected, onSelect }: {
@@ -28,6 +28,6 @@ export function ZipAreaMap({ listings, position, selected, onSelect }: {
 }
 
 const styles = StyleSheet.create({
-  frame: { height: 310, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  frame: { ...glass.panel, height: 310, borderRadius: 16, overflow: 'hidden' },
   webview: { flex: 1, backgroundColor: c.surface },
 });

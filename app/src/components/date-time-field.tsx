@@ -2,7 +2,8 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useState } from 'react';
 import { Keyboard, Modal, Platform, StyleSheet, View } from 'react-native';
 import { localDay } from '../api';
-import { c } from '../theme';
+import { glass } from '../theme';
+import { FrostedView } from './frosted-view';
 import { Button, Field, IconButton, Type } from './ui';
 
 export type DateTimeFieldProps = {
@@ -48,7 +49,7 @@ export function DateTimeField({ label, mode, value, onChange }: DateTimeFieldPro
     {selection ? (
       <Modal transparent animationType="fade" onRequestClose={() => setSelection(undefined)}>
         <View style={s.backdrop}>
-          <View accessibilityViewIsModal style={s.dialog}>
+          <FrostedView accessibilityViewIsModal style={s.dialog}>
             <Type variant="sub">{label}</Type>
             <DateTimePicker mode={mode} value={selection} timeZoneName="UTC" locale="en-GB" display="spinner"
               onValueChange={(_, next) => setSelection(next)} />
@@ -56,7 +57,7 @@ export function DateTimeField({ label, mode, value, onChange }: DateTimeFieldPro
               <Button tone="outline" label="Cancel" onPress={() => setSelection(undefined)} />
               <Button label="Done" onPress={() => confirm(selection)} />
             </View>
-          </View>
+          </FrostedView>
         </View>
       </Modal>
     ) : null}
@@ -66,7 +67,7 @@ export function DateTimeField({ label, mode, value, onChange }: DateTimeFieldPro
 const s = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   input: { flex: 1 },
-  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 12, backgroundColor: '#2D1B1366' },
-  dialog: { width: '100%', maxWidth: 440, borderRadius: 19, padding: 12, gap: 8, backgroundColor: c.surface },
+  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 12, backgroundColor: glass.scrim },
+  dialog: { ...glass.dialog, width: '100%', maxWidth: 440, borderRadius: 19, padding: 12, gap: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
 });

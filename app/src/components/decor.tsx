@@ -3,6 +3,33 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 const star = (x: number, y: number, size: number) =>
   `M ${x} ${y - size} Q ${x + 1} ${y - 1} ${x + size} ${y} Q ${x + 1} ${y + 1} ${x} ${y + size} Q ${x - 1} ${y + 1} ${x - size} ${y} Q ${x - 1} ${y - 1} ${x} ${y - size}Z`;
 
+const backdrop = {
+  peach: '#F8E8DB',
+  sage: '#EBF0E6',
+  cream: '#F9EDDD',
+};
+
+export function GlassBackdrop({ wide = false }: { wide?: boolean }) {
+  return <Svg width="100%" height="100%" viewBox={wide ? '0 0 1440 900' : '0 0 430 820'}
+    preserveAspectRatio="none" aria-hidden>
+    {wide ? <>
+      <Path d="M 903 938 V 286 A 298 298 0 0 1 1499 286 V 938 Z"
+        fill={backdrop.sage} />
+      <Path d="M -110 791 C 195 813 349 707 528 555 C 771 349 941 432 1156 266 C 1291 162 1366 50 1435 -110 L 1578 4 C 1478 236 1386 375 1229 484 C 1032 621 859 583 628 760 C 408 928 200 972 -102 979 Z"
+        fill={backdrop.peach} />
+      <Circle cx="821" cy="215" r="74" fill={backdrop.cream} />
+    </> : <>
+      <Path d="M 178 472 V 128 A 170 170 0 0 1 518 128 V 472 Z"
+        fill={backdrop.peach} />
+      <Path d="M -151 886 V 546 A 224 224 0 0 1 297 546 V 886 Z"
+        fill={backdrop.sage} />
+      <Path d="M -70 672 C 94 698 211 530 480 506 L 486 670 C 258 677 131 821 -70 814 Z"
+        fill={backdrop.cream} />
+      <Circle cx="356" cy="443" r="60" fill={backdrop.sage} />
+    </>}
+  </Svg>;
+}
+
 export function CrescentScene() {
   return <Svg width="100%" height="100%" viewBox="0 0 430 118" preserveAspectRatio="xMidYMid slice">
     <Defs><LinearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#F9D7B9" /><Stop offset="1" stopColor="#FFF0DA" /></LinearGradient></Defs>

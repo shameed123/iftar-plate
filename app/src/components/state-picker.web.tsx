@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { stateOptions } from '../data/us-states';
-import { c, font } from '../theme';
+import { c, font, glass } from '../theme';
 import { Icon, Type } from './ui';
 
 export function StatePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -10,7 +10,7 @@ export function StatePicker({ value, onChange }: { value: string; onChange: (val
       <select aria-label="State" autoComplete="address-level1" value={value} onChange={(event) => onChange(event.currentTarget.value)}
         style={{
           appearance: 'none', width: '100%', minHeight: 46, padding: '10px 40px 10px 13px',
-          border: `1px solid ${c.line}`, borderRadius: 12, backgroundColor: c.surface,
+          ...glass.control, backdropFilter: glass.frost.backdropFilter, borderStyle: 'solid', borderRadius: 12,
           color: value ? c.ink : c.muted, fontFamily: font.body, fontSize: 16,
         }}>
         <option value="" disabled>Select a state</option>

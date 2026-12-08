@@ -7,7 +7,8 @@ import { PlatePhoto } from '../../src/components/plate-photo';
 import { PlateProgress } from '../../src/components/plate-progress';
 import { Button, Icon, IconLabel, Loading, Note, Type, type IconName } from '../../src/components/ui';
 import { formatMealTitle } from '../../src/meal-title';
-import { c, common, font } from '../../src/theme';
+import { c, common, font, glass } from '../../src/theme';
+import { FrostedView } from '../../src/components/frosted-view';
 
 function DetailRow({ icon, title, detail, warning }: { icon: IconName; title: string; detail?: string; warning?: string }) {
   return <View style={s.detailRow}>
@@ -83,7 +84,7 @@ export default function PlateDetails() {
       {plate.description ? <Type>{plate.description}</Type> : null}
     </View>
     {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity} /> : null}
-    <View style={s.detailGroup}>
+    <FrostedView style={s.detailGroup}>
       <DetailRow icon="location-outline" title={pickupArea(plate)} detail="Approximate pickup area" />
       <DetailRow icon="calendar-outline" title={pickupDay(plate)} detail={pickupTime(plate)} />
       <DetailRow icon="bag-handle-outline" title={methodLabel[plate.method]} detail="Come during the posted pickup window." />
@@ -91,7 +92,7 @@ export default function PlateDetails() {
         warning="The host shares what they know. Cross-contact is possible. Consume at your own risk." />
       <DetailRow icon="return-up-back-outline" title={plate.returnMethod ? 'Pot return required' : 'No pot return required'}
         detail={plate.returnMethod ? returnLabel[plate.returnMethod] : undefined} />
-    </View>
+    </FrostedView>
     {plate.owner ? <>
       {plate.privatePickup ? <Note icon="location-outline">{plate.privatePickup.address}{plate.privatePickup.notes ? ` · ${plate.privatePickup.notes}` : ''}</Note> : null}
       {plate.editing && plate.editing.mode !== 'closed' ? <Button icon="create-outline" label={plate.editing.mode === 'availability' ? 'Edit availability' : 'Edit listing'}
@@ -121,12 +122,12 @@ export default function PlateDetails() {
 
 const s = StyleSheet.create({
   photo: { height: 194, borderRadius: 16 },
-  detailGroup: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 12, gap: 11 },
+  detailGroup: { ...glass.panel, borderRadius: 14, padding: 12, gap: 11 },
   detailWarning: { color: c.rust, marginTop: 4 },
   detailRow: { flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
-  detailIcon: { width: 29, height: 29, borderRadius: 9, backgroundColor: c.peach, alignItems: 'center', justifyContent: 'center' },
+  detailIcon: { ...glass.control, width: 29, height: 29, borderRadius: 9, backgroundColor: glass.tint, alignItems: 'center', justifyContent: 'center' },
   quantityHeader: { ...common.spread, flexWrap: 'wrap' },
-  stepper: { ...common.row, borderColor: c.line, borderWidth: 1, borderRadius: 10, backgroundColor: c.surface },
+  stepper: { ...common.row, ...glass.control, ...glass.frost, borderRadius: 10 },
   step: { minWidth: 42, minHeight: 43, alignItems: 'center', justifyContent: 'center' },
   count: { minWidth: 45, maxWidth: 86, textAlign: 'center', fontFamily: font.bold, fontSize: 18, color: c.ink },
 });

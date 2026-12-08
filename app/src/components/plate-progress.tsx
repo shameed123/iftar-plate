@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
-import { c, common } from '../theme';
+import { c, common, glass } from '../theme';
+import { FrostedView } from './frosted-view';
 import { Icon, Type } from './ui';
 
 export function PlateProgress({ offered, pickedUp }: { offered: number; pickedUp: number }) {
   const left = offered - pickedUp;
   const progress = pickedUp / offered;
 
-  return <View style={s.panel}>
+  return <FrostedView style={s.panel}>
     <View style={s.counts}>
       <View style={s.stat}>
         <View style={s.tally}>
@@ -41,11 +42,11 @@ export function PlateProgress({ offered, pickedUp }: { offered: number; pickedUp
       style={s.track}>
       <View style={[s.fill, { width: `${progress * 100}%` }]} />
     </View>
-  </View>;
+  </FrostedView>;
 }
 
 const s = StyleSheet.create({
-  panel: { backgroundColor: c.paper, borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, gap: 8 },
+  panel: { ...glass.panel, borderRadius: 12, padding: 10, gap: 8 },
   counts: { flexDirection: 'row', gap: 6 },
   stat: { flex: 1, minWidth: 0, alignItems: 'center' },
   tally: { ...common.row, justifyContent: 'center', flexWrap: 'wrap', columnGap: 5 },

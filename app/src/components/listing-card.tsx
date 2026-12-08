@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { pickupArea, pickupTime, type AvailableListing } from '../api';
 import { formatMealTitle } from '../meal-title';
-import { c, common } from '../theme';
+import { c, common, glass } from '../theme';
+import { FrostedView } from './frosted-view';
 import { PlatePhoto } from './plate-photo';
 import { Icon, IconLabel, Type } from './ui';
 
@@ -16,7 +17,7 @@ export function PlateCard({ item }: { item: AvailableListing }) {
       <PlatePhoto photo={item.photo} style={StyleSheet.absoluteFill} />
       <IconLabel icon="restaurant-outline" style={s.badge}>{item.remaining} {item.remaining === 1 ? 'plate' : 'plates'} left</IconLabel>
     </View> : null}
-    <View style={s.details}>
+    <FrostedView style={s.details}>
       <View style={common.spread}>
         <Type variant="sub" style={s.title}>{title}</Type>
         <Icon name="chevron-forward" size={17} color={c.rust} />
@@ -27,13 +28,13 @@ export function PlateCard({ item }: { item: AvailableListing }) {
         {item.photo ? null : <IconLabel icon="restaurant-outline" variant="small">{item.remaining} left</IconLabel>}
       </View>
       {item.returnMethod ? <IconLabel icon="return-up-back-outline" variant="small" textStyle={s.returnFlag}>Pot return required</IconLabel> : null}
-    </View>
+    </FrostedView>
   </Pressable>;
 }
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: c.line, borderRadius: 16, overflow: 'hidden', backgroundColor: c.surface },
+  card: { ...glass.panel, borderRadius: 16, overflow: 'hidden' },
   media: { height: 171, position: 'relative' },
-  badge: { position: 'absolute', top: 10, right: 10, backgroundColor: c.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  badge: { ...glass.control, ...glass.frost, position: 'absolute', top: 10, right: 10, backgroundColor: `${c.white}D9`, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   details: { paddingHorizontal: 13, paddingVertical: 10, gap: 4 },
   meta: { ...common.row, flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
   returnFlag: { color: c.rust },

@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import { c, common, font } from '../theme';
+import { c, common, font, glass } from '../theme';
+import { FrostedView } from './frosted-view';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 type TypeVariant = 'body' | 'title' | 'sub' | 'small' | 'label';
@@ -51,7 +52,7 @@ export function Brand({ size = 42, titleSize = 27, location }: { size?: number; 
 export function Button({ label, onPress, icon, tone = 'primary', disabled, style }: {
   label: string; onPress: () => void; icon?: IconName; tone?: 'primary' | 'outline'; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
-  const color = tone === 'primary' ? c.white : c.rust;
+  const color = tone === 'primary' ? c.ink : c.rust;
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.button, tone === 'primary' ? styles.primary : styles.outline, pressed && styles.pressed, disabled && styles.disabled, style]}>
     {icon ? <Icon name={icon} size={18} color={color} /> : null}
@@ -75,27 +76,26 @@ export function Field({ label, hint, icon, multiline, style, ...props }: TextInp
   </View>;
 }
 
-export function Segments<T extends string>({ options, value, onChange, layout = 'grouped' }: {
-  options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (value: T) => void; layout?: 'grouped' | 'separate';
+export function Segments<T extends string>({ options, value, onChange }: {
+  options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (value: T) => void;
 }) {
-  const separate = layout === 'separate';
-  return <View accessibilityRole="tablist" style={separate ? styles.separateSegments : styles.segments}>
+  return <View accessibilityRole="tablist" style={styles.segments}>
     {options.map((option) => {
       const selected = option.value === value;
       return <Pressable key={option.value} accessibilityRole="tab" aria-selected={selected} accessibilityState={{ selected }} onPress={() => onChange(option.value)}
-        style={[styles.segment, separate && styles.separateSegment, selected && styles.selected]}>
-        {option.icon ? <Icon name={option.icon} color={selected ? c.white : c.ink} size={18} /> : null}
-        <Type style={[styles.buttonLabel, { color: selected ? c.white : c.ink }]}>{option.label}</Type>
+        style={({ pressed }) => [styles.segment, selected && styles.segmentSelected, pressed && styles.segmentPressed]}>
+        {option.icon ? <Icon name={option.icon} size={18} /> : null}
+        <Type style={styles.buttonLabel}>{option.label}</Type>
       </Pressable>;
     })}
   </View>;
 }
 
 export function Note({ children, error = false, icon = 'information-circle-outline' }: { children: ReactNode; error?: boolean; icon?: IconName }) {
-  return <View accessibilityRole={error ? 'alert' : undefined} style={[styles.note, error && { backgroundColor: '#F8DFD6' }]}>
+  return <FrostedView accessibilityRole={error ? 'alert' : undefined} style={[styles.note, error && styles.error]}>
     <Icon name={error ? 'alert-circle-outline' : icon} color={c.rust} />
     <Type variant="small" style={{ flex: 1, color: c.ink }}>{children}</Type>
-  </View>;
+  </FrostedView>;
 }
 
 export function Loading() {
@@ -116,21 +116,27 @@ const styles = StyleSheet.create({
   iconLabel: { ...common.row, gap: 6 },
   iconLabelText: { flexShrink: 1 },
   titleLabel: { gap: 10 },
-  titleIcon: { width: 39, height: 39, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: c.peach },
+  titleIcon: { ...glass.control, width: 39, height: 39, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: glass.tint },
   button: { paddingHorizontal: 15, minHeight: 46, borderRadius: 13, justifyContent: 'center', alignItems: 'center', gap: 7, flexDirection: 'row', borderWidth: 1 },
   buttonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
-  primary: { borderColor: c.rust, backgroundColor: c.rust },
-  outline: { borderColor: c.line, backgroundColor: c.surface },
+  primary: glass.primary,
+  outline: { ...glass.control, ...glass.frost },
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.48 },
-  iconButton: { width: 44, height: 44, borderWidth: 1, borderColor: c.line, borderRadius: 15, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
-  activeIconButton: { borderColor: c.peach, backgroundColor: c.peach },
-  input: { minHeight: 46, paddingHorizontal: 13, paddingVertical: 10, borderWidth: 1, borderColor: c.line, borderRadius: 12, backgroundColor: c.surface, color: c.ink, fontFamily: font.body, fontSize: 16 },
+  iconButton: { ...glass.control, ...glass.frost, width: 44, height: 44, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  activeIconButton: { backgroundColor: glass.tint },
+  input: { ...glass.control, ...glass.frost, minHeight: 46, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, color: c.ink, fontFamily: font.body, fontSize: 16 },
   multiline: { minHeight: 92, textAlignVertical: 'top' },
-  segments: { padding: 3, gap: 4, flexDirection: 'row', flexWrap: 'nowrap', overflow: 'hidden', borderWidth: 1, borderColor: c.line, borderRadius: 14, backgroundColor: '#F8EDDF' },
-  separateSegments: { flexDirection: 'row', gap: 12 },
-  segment: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: 42, paddingHorizontal: 6, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 6, borderRadius: 10 },
-  separateSegment: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
-  selected: { backgroundColor: c.rust, borderColor: c.rust },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 11, backgroundColor: '#F5E8D6' },
+  segments: { flexDirection: 'row', gap: 12 },
+  segment: {
+    ...glass.frost,
+    backgroundColor: glass.control.backgroundColor, borderColor: c.line, borderWidth: 1,
+    boxShadow: 'inset 0 7px 10px -7px #FFFFFFCC, 0 1px 5px #69544620',
+    flexBasis: 0, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 6, overflow: 'hidden',
+    justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 6, borderRadius: 12,
+  },
+  segmentPressed: { boxShadow: 'inset 0 1px 3px #69544630' },
+  segmentSelected: { backgroundColor: glass.selected.backgroundColor },
+  note: { ...glass.panel, flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 11, backgroundColor: glass.tint },
+  error: { backgroundColor: '#F8DFD6E6' },
 });

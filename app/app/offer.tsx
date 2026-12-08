@@ -4,9 +4,10 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, pickupDay, pickupTime, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
 import { DateTimeField } from '../src/components/date-time-field';
+import { FrostedView } from '../src/components/frosted-view';
 import { Button, Field, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
-import { c, common, font } from '../src/theme';
+import { c, common, font, glass } from '../src/theme';
 
 const methods = ['door', 'knock'] as const;
 
@@ -65,7 +66,7 @@ function PickupSummary({ icon, label, value, expanded, onPress, children, ref }:
   icon: IconName; label: string; value: string; expanded: boolean; onPress: () => void; children: ReactNode; ref?: Ref<PressableInstance>;
 }) {
   const fieldsId = useId();
-  return <View style={s.pickupSummary}>
+  return <FrostedView style={s.pickupSummary}>
     <Pressable ref={ref} accessibilityRole="button" aria-expanded={expanded} accessibilityState={{ expanded }}
       {...(Platform.OS === 'web' ? { 'aria-controls': fieldsId } : undefined)}
       accessibilityLabel={`${label}, ${value}`} onPress={onPress} style={[s.summaryButton, expanded && s.expandedSummaryButton]}>
@@ -79,6 +80,13 @@ function PickupSummary({ icon, label, value, expanded, onPress, children, ref }:
     <View nativeID={fieldsId} style={expanded ? s.pickupDetails : s.hidden}>
       {children}
     </View>
+  </FrostedView>;
+}
+
+function OfferSection({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return <View style={s.section}>
+    <IconLabel icon={icon} variant="sub">{title}</IconLabel>
+    <View style={s.sectionBody}>{children}</View>
   </View>;
 }
 
@@ -220,6 +228,12 @@ export default function OfferScreen() {
     setChangingPickupMethod(false);
     if (Platform.OS === 'web') pickupMethodButton.current?.focus();
   }} labels={methodLabel} />;
+  const quantityFields = <View style={s.row}>
+    <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
+      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for reservations and pickups.` : undefined} /></View>
+    <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
+      hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
+  </View>;
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
       <View>
@@ -235,74 +249,74 @@ export default function OfferScreen() {
       </> : null}
       {actor && loadError ? <><Note error>{loadError}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => setRetry((count) => count + 1)} /></> : null}
       {canEdit ? <>
-        {availabilityOnly ? <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note> : <>
-          <IconLabel icon="restaurant-outline" variant="sub" style={s.section}>Meal</IconLabel>
+        {availabilityOnly ? <>
+          <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note>
+          <View style={s.sectionBody}>{quantityFields}</View>
+        </> : <OfferSection icon="restaurant-outline" title="Meal">
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
           <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
-        </>}
-        <View style={s.row}>
-          <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
-            hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for reservations and pickups.` : undefined} /></View>
-          <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
-            hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
-        </View>
+          {quantityFields}
+        </OfferSection>}
         {availabilityOnly ? null : <>
-          <IconLabel icon="bag-handle-outline" variant="sub" style={s.section}>Pickup</IconLabel>
-          {id ? <><IconLabel icon="location-outline">Pickup address</IconLabel>{addressFields}</> : (
-            <PickupSummary icon="location-outline" label="Pickup address" value={pickupAddress} expanded={changingAddress} onPress={() => {
-              if (changingAddress) Keyboard.dismiss();
-              setChangingAddress(!changingAddress);
-            }}>
-              {addressFields}
-            </PickupSummary>
-          )}
-          {id ? timeFields : (
-            <PickupSummary icon="time-outline" label="Pickup time" value={pickupTimeSummary(form.day, form.start, form.end)} expanded={changingPickupTime}
-              onPress={() => {
-                if (changingPickupTime) Keyboard.dismiss();
-                setChangingPickupTime(!changingPickupTime);
+          <OfferSection icon="bag-handle-outline" title="Pickup">
+            {id ? <><IconLabel icon="location-outline">Pickup address</IconLabel>{addressFields}</> : (
+              <PickupSummary icon="location-outline" label="Pickup address" value={pickupAddress} expanded={changingAddress} onPress={() => {
+                if (changingAddress) Keyboard.dismiss();
+                setChangingAddress(!changingAddress);
               }}>
-              {changingPickupTime ? timeFields : null}
-            </PickupSummary>
-          )}
-          {id ? <><IconLabel icon="hand-left-outline">Pickup method</IconLabel>{methodOptions}</> : (
-            <PickupSummary ref={pickupMethodButton} icon="hand-left-outline" label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
-              onPress={() => setChangingPickupMethod((expanded) => !expanded)}>
-              {changingPickupMethod ? methodOptions : null}
-            </PickupSummary>
-          )}
-          <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
-            hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
-          <IconLabel icon="return-up-back-outline" variant="sub" style={s.section}>Pot return</IconLabel>
-          <Type variant="label">Do guests need to return the empty pot?</Type>
-          <Segments options={[{ value: 'no', label: 'No return', icon: 'remove-circle-outline' }, { value: 'yes', label: 'Return it', icon: 'return-up-back-outline' }]}
-            value={form.returnRequired ? 'yes' : 'no'} onChange={(value) => change('returnRequired', value === 'yes')} />
-          {form.returnRequired ? <>
-            <Type variant="label">How should guests return it?</Type>
-            <MethodOptions value={form.returnMethod} onChange={(value) => change('returnMethod', value)} labels={returnLabel} />
-            <Field label="Pot return instructions (optional)" placeholder="e.g. Please return the pot the next day." maxLength={120}
-              hint={`${form.returnNotes.length}/120 characters`} value={form.returnNotes} onChangeText={(v) => change('returnNotes', v)} />
-          </> : null}
-          <Note icon="lock-closed-outline">Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
-          <IconLabel icon="leaf-outline" variant="sub" style={s.section}>Allergens</IconLabel>
-          <Type variant="label">Do you know which allergens are present?</Type>
-          <Segments options={[{ value: 'unknown', label: 'Unknown', icon: 'help-circle-outline' }, { value: 'known', label: 'Known', icon: 'checkmark-circle-outline' }]}
-            value={form.allergenStatus} onChange={changeAllergenStatus} />
-          <Type variant="small">Select any allergens you know are present.</Type>
-          <View style={s.chips}>
-            {commonAllergens.map((allergen) => {
-              const selected = form.allergenStatus === 'known' && form.allergenSelections.includes(allergen);
-              return <Pressable key={allergen} accessibilityRole="checkbox" aria-checked={selected} accessibilityState={{ checked: selected }}
-                onPress={() => toggleAllergen(allergen)} style={[s.chip, selected && s.selectedChip]}>
-                {selected ? <Icon name="checkmark" color={c.white} size={15} /> : null}
-                <Type variant="label" style={selected ? { color: c.white } : undefined}>{allergen}</Type>
-              </Pressable>;
-            })}
-          </View>
-          {form.allergenStatus === 'known' ? (
-            <Field label="Allergen notes (optional)" placeholder="Other allergens or possible cross-contact" maxLength={180}
-              value={form.allergens} onChangeText={(v) => change('allergens', v)} />
-          ) : null}
+                {addressFields}
+              </PickupSummary>
+            )}
+            {id ? timeFields : (
+              <PickupSummary icon="time-outline" label="Pickup time" value={pickupTimeSummary(form.day, form.start, form.end)} expanded={changingPickupTime}
+                onPress={() => {
+                  if (changingPickupTime) Keyboard.dismiss();
+                  setChangingPickupTime(!changingPickupTime);
+                }}>
+                {changingPickupTime ? timeFields : null}
+              </PickupSummary>
+            )}
+            {id ? <><IconLabel icon="hand-left-outline">Pickup method</IconLabel>{methodOptions}</> : (
+              <PickupSummary ref={pickupMethodButton} icon="hand-left-outline" label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
+                onPress={() => setChangingPickupMethod((expanded) => !expanded)}>
+                {changingPickupMethod ? methodOptions : null}
+              </PickupSummary>
+            )}
+            <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
+              hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
+          </OfferSection>
+          <OfferSection icon="return-up-back-outline" title="Pot return">
+            <Type variant="label">Do guests need to return the empty pot?</Type>
+            <Segments options={[{ value: 'no', label: 'No return', icon: 'remove-circle-outline' }, { value: 'yes', label: 'Return it', icon: 'return-up-back-outline' }]}
+              value={form.returnRequired ? 'yes' : 'no'} onChange={(value) => change('returnRequired', value === 'yes')} />
+            {form.returnRequired ? <>
+              <Type variant="label">How should guests return it?</Type>
+              <MethodOptions value={form.returnMethod} onChange={(value) => change('returnMethod', value)} labels={returnLabel} />
+              <Field label="Pot return instructions (optional)" placeholder="e.g. Please return the pot the next day." maxLength={120}
+                hint={`${form.returnNotes.length}/120 characters`} value={form.returnNotes} onChangeText={(v) => change('returnNotes', v)} />
+            </> : null}
+            <Note icon="lock-closed-outline">Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
+          </OfferSection>
+          <OfferSection icon="leaf-outline" title="Allergens">
+            <Type variant="label">Do you know which allergens are present?</Type>
+            <Segments options={[{ value: 'unknown', label: 'Unknown', icon: 'help-circle-outline' }, { value: 'known', label: 'Known', icon: 'checkmark-circle-outline' }]}
+              value={form.allergenStatus} onChange={changeAllergenStatus} />
+            <Type variant="small">Select any allergens you know are present.</Type>
+            <View style={s.chips}>
+              {commonAllergens.map((allergen) => {
+                const selected = form.allergenStatus === 'known' && form.allergenSelections.includes(allergen);
+                return <Pressable key={allergen} accessibilityRole="checkbox" aria-checked={selected} accessibilityState={{ checked: selected }}
+                  onPress={() => toggleAllergen(allergen)} style={[s.chip, selected && s.selectedChip]}>
+                  {selected ? <Icon name="checkmark" size={15} /> : null}
+                  <Type variant="label">{allergen}</Type>
+                </Pressable>;
+              })}
+            </View>
+            {form.allergenStatus === 'known' ? (
+              <Field label="Allergen notes (optional)" placeholder="Other allergens or possible cross-contact" maxLength={180}
+                value={form.allergens} onChangeText={(v) => change('allergens', v)} />
+            ) : null}
+          </OfferSection>
         </>}
         {error ? <Note error>{error}</Note> : null}
         <Button icon={id ? 'checkmark-outline' : 'megaphone-outline'}
@@ -317,21 +331,19 @@ export default function OfferScreen() {
 const s = StyleSheet.create({
   summaryValue: { color: c.ink, fontFamily: font.body, fontSize: 15, lineHeight: 22 },
   hidden: { display: 'none' },
-  section: { backgroundColor: '#F5E5CF', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 5 },
+  section: { gap: 8 },
+  sectionBody: { borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 11, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1 },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   timeField: { flexGrow: 1, flexBasis: 155 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: c.line, backgroundColor: c.surface, borderWidth: 1 },
-  selectedChip: { backgroundColor: c.rust, borderColor: c.rust },
-  radio: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10, borderWidth: 1, borderColor: c.line },
-  pickupSummary: { backgroundColor: c.surface, borderRadius: 11, borderWidth: 1, borderColor: c.line },
+  chip: { ...glass.control, ...glass.frost, minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  selectedChip: glass.selected,
+  radio: { ...glass.control, ...glass.frost, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10 },
+  pickupSummary: { ...glass.panel, borderRadius: 11 },
   summaryButton: { ...common.row, gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   expandedSummaryButton: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  pickupDetails: {
-    gap: 12, padding: 10, backgroundColor: c.paper, borderTopWidth: 1, borderTopColor: c.line,
-    borderBottomLeftRadius: 10, borderBottomRightRadius: 10,
-  },
-  checked: { borderColor: c.rust, backgroundColor: c.surface },
+  pickupDetails: { gap: 12, padding: 10, borderTopWidth: 1, borderTopColor: c.line },
+  checked: { borderColor: c.rust, borderTopColor: c.rust, borderLeftColor: c.rust, backgroundColor: glass.tint },
 });
