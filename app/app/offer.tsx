@@ -10,8 +10,18 @@ import { c, common, font } from '../src/theme';
 
 const methods = ['door', 'knock'] as const;
 
-function localTime(value: Date, timeZone: string) {
+function localTime(value: Date, timeZone?: string) {
   return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(value);
+}
+
+function defaultPickupDay(now: Date, timeZone?: string) {
+  const day = localDay(now, timeZone);
+  if (localTime(now, timeZone) < '21:00') return day;
+
+  // Advance the pickup area's calendar date independently of its UTC offset.
+  const nextDay = new Date(`${day}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.toISOString().slice(0, 10);
 }
 
 const initial = {
@@ -37,7 +47,7 @@ export default function OfferScreen() {
   const [loadedTarget, setLoadedTarget] = useState('');
   const [editing, setEditing] = useState<DetailedListing['editing']>();
   const [reloadEdit, setReloadEdit] = useState(false);
-  const [form, setForm] = useState(() => ({ ...initial, day: localDay() }));
+  const [form, setForm] = useState(initial);
   const [changingAddress, setChangingAddress] = useState(false);
   const [profile, setProfile] = useState<AddressProfile | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -74,7 +84,7 @@ export default function OfferScreen() {
         });
       } else {
         setEditing(undefined);
-        setForm({ ...initial, day: localDay(new Date(), saved?.timeZone), address: saved?.address ?? emptyAddress });
+        setForm({ ...initial, day: defaultPickupDay(new Date(), saved?.timeZone), address: saved?.address ?? emptyAddress });
       }
     }).catch((err) => { if (!abort.signal.aborted) setLoadError(showError(err)); })
       .finally(() => {
