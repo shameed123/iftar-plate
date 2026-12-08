@@ -5,13 +5,13 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { allergenSummary, ApiError, auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type DetailedListing } from '../../src/api';
 import { PlatePhoto } from '../../src/components/plate-photo';
 import { PlateProgress } from '../../src/components/plate-progress';
-import { Button, Icon, Loading, Note, Type, type IconName } from '../../src/components/ui';
+import { Button, Icon, IconLabel, Loading, Note, Type, type IconName } from '../../src/components/ui';
 import { formatMealTitle } from '../../src/meal-title';
 import { c, common, font } from '../../src/theme';
 
 function DetailRow({ icon, title, detail, warning }: { icon: IconName; title: string; detail?: string; warning?: string }) {
   return <View style={s.detailRow}>
-    <Icon name={icon} color={c.rust} />
+    <View style={s.detailIcon}><Icon name={icon} color={c.rust} size={17} /></View>
     <View style={{ flex: 1 }}>
       <Type variant="label">{title}</Type>
       {detail ? <Type variant="small">{detail}</Type> : null}
@@ -74,7 +74,7 @@ export default function PlateDetails() {
   }
 
   if (loading && !plate) return <Loading />;
-  if (!plate) return <View style={common.content}><Note error>{error || 'This meal is unavailable.'}</Note><Button label="Back to browse" onPress={() => router.replace('/')} /></View>;
+  if (!plate) return <View style={common.content}><Note error>{error || 'This meal is unavailable.'}</Note><Button icon="arrow-back-outline" label="Back to browse" onPress={() => router.replace('/')} /></View>;
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
     {plate.photo ? <PlatePhoto photo={plate.photo} surface={c.paper} style={s.photo} /> : null}
@@ -93,13 +93,13 @@ export default function PlateDetails() {
         detail={plate.returnMethod ? returnLabel[plate.returnMethod] : undefined} />
     </View>
     {plate.owner ? <>
-      {plate.privatePickup ? <Note>{plate.privatePickup.address}{plate.privatePickup.notes ? ` · ${plate.privatePickup.notes}` : ''}</Note> : null}
-      {plate.editing && plate.editing.mode !== 'closed' ? <Button label={plate.editing.mode === 'availability' ? 'Edit availability' : 'Edit listing'}
+      {plate.privatePickup ? <Note icon="location-outline">{plate.privatePickup.address}{plate.privatePickup.notes ? ` · ${plate.privatePickup.notes}` : ''}</Note> : null}
+      {plate.editing && plate.editing.mode !== 'closed' ? <Button icon="create-outline" label={plate.editing.mode === 'availability' ? 'Edit availability' : 'Edit listing'}
         onPress={() => router.push({ pathname: '/offer', params: { id: plate.id } })} /> : null}
-      <Button label="Manage in My Listings" tone="outline" onPress={() => router.replace({ pathname: '/activity', params: { tab: 'listings' } })} />
+      <Button icon="list-outline" label="Manage in My Listings" tone="outline" onPress={() => router.replace({ pathname: '/activity', params: { tab: 'listings' } })} />
     </> : <>
       {plate.maxReservable > 0 ? <>
-        <View style={s.quantityHeader}><Type variant="sub">How many plates?</Type><Type variant="small">{plate.remaining} available</Type></View>
+        <View style={s.quantityHeader}><IconLabel icon="restaurant-outline" variant="sub">How many plates?</IconLabel><Type variant="small">{plate.remaining} available</Type></View>
         {plate.limit ? <Type variant="small">This host allows up to {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
         <View style={[common.row, { gap: 12 }]}>
           <View style={s.stepper}>
@@ -110,8 +110,9 @@ export default function PlateDetails() {
           </View>
           {plate.maxReservable > 1 ? <Pressable accessibilityRole="button" onPress={() => setQuantity(String(plate.maxReservable))}><Type variant="label" style={{ color: c.rust }}>{plate.maxReservable === plate.remaining ? 'Select all available' : 'Select your maximum'}</Type></Pressable> : null}
         </View>
-        <Note>Your pickup address and any private instructions are revealed after you reserve.</Note>
-        <Button label={busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'} disabled={busy || loading || session.isPending} onPress={() => { void reserve(); }} />
+        <Note icon="lock-closed-outline">Your pickup address and any private instructions are revealed after you reserve.</Note>
+        <Button icon={member ? 'bookmark-outline' : 'log-in-outline'}
+          label={busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'} disabled={busy || loading || session.isPending} onPress={() => { void reserve(); }} />
       </> : <Note>{plate.remaining && new Date(plate.endsAt) > new Date() ? 'You have reached the host’s reservation limit.' : 'This pickup is sold out or has closed.'}</Note>}
     </>}
     {error ? <Note error>{error}</Note> : null}
@@ -123,6 +124,7 @@ const s = StyleSheet.create({
   detailGroup: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 12, gap: 11 },
   detailWarning: { color: c.rust, marginTop: 4 },
   detailRow: { flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
+  detailIcon: { width: 29, height: 29, borderRadius: 9, backgroundColor: c.peach, alignItems: 'center', justifyContent: 'center' },
   quantityHeader: { ...common.spread, flexWrap: 'wrap' },
   stepper: { ...common.row, borderColor: c.line, borderWidth: 1, borderRadius: 10, backgroundColor: c.surface },
   step: { minWidth: 42, minHeight: 43, alignItems: 'center', justifyContent: 'center' },

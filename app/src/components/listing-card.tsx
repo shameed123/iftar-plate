@@ -4,7 +4,7 @@ import { pickupArea, pickupTime, type AvailableListing } from '../api';
 import { formatMealTitle } from '../meal-title';
 import { c, common } from '../theme';
 import { PlatePhoto } from './plate-photo';
-import { Icon, Type } from './ui';
+import { Icon, IconLabel, Type } from './ui';
 
 export function PlateCard({ item }: { item: AvailableListing }) {
   const router = useRouter();
@@ -14,20 +14,19 @@ export function PlateCard({ item }: { item: AvailableListing }) {
     style={({ pressed }) => [s.card, pressed && { opacity: 0.78 }]}>
     {item.photo ? <View style={s.media}>
       <PlatePhoto photo={item.photo} style={StyleSheet.absoluteFill} />
-      <View style={s.badge}><Type variant="label">{item.remaining} {item.remaining === 1 ? 'plate' : 'plates'} left</Type></View>
+      <IconLabel icon="restaurant-outline" style={s.badge}>{item.remaining} {item.remaining === 1 ? 'plate' : 'plates'} left</IconLabel>
     </View> : null}
     <View style={s.details}>
       <View style={common.spread}>
         <Type variant="sub" style={s.title}>{title}</Type>
         <Icon name="chevron-forward" size={17} color={c.rust} />
       </View>
-      <View style={[common.row, { gap: 4, flexWrap: 'wrap' }]}>
-        <Icon name="location-outline" size={15} color={c.rust} />
-        <Type variant="small">{pickupArea(item)} · {pickupTime(item)}</Type>
-        {item.photo ? null : <Type variant="small"> · {item.remaining} left</Type>}
+      <View style={s.meta}>
+        <IconLabel icon="location-outline" variant="small">{pickupArea(item)}</IconLabel>
+        <IconLabel icon="time-outline" variant="small">{pickupTime(item)}</IconLabel>
+        {item.photo ? null : <IconLabel icon="restaurant-outline" variant="small">{item.remaining} left</IconLabel>}
       </View>
-      {item.returnMethod ? <View style={[common.row, s.returnFlag]}><Icon name="return-up-back-outline" size={15} color={c.rust} />
-        <Type variant="small" style={{ color: c.rust }}>Pot return required</Type></View> : null}
+      {item.returnMethod ? <IconLabel icon="return-up-back-outline" variant="small" textStyle={s.returnFlag}>Pot return required</IconLabel> : null}
     </View>
   </Pressable>;
 }
@@ -36,6 +35,7 @@ const s = StyleSheet.create({
   media: { height: 171, position: 'relative' },
   badge: { position: 'absolute', top: 10, right: 10, backgroundColor: c.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   details: { paddingHorizontal: 13, paddingVertical: 10, gap: 4 },
-  returnFlag: { gap: 4, alignSelf: 'flex-start' },
+  meta: { ...common.row, flexWrap: 'wrap', columnGap: 12, rowGap: 2 },
+  returnFlag: { color: c.rust },
   title: { flex: 1, fontSize: 23, lineHeight: 28 },
 });

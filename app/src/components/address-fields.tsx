@@ -46,11 +46,11 @@ export function AddressFields({ address, onChange }: {
   }
 
   return <View style={s.fields}>
-    <Field label="Street address" placeholder="House number and street" autoComplete="address-line1" maxLength={120}
+    <Field icon="home-outline" label="Street address" placeholder="House number and street" autoComplete="address-line1" maxLength={120}
       value={address.street} onChangeText={(value) => set('street', value)} />
     <Field label="Apartment or unit (optional)" autoComplete="address-line2" maxLength={30}
       value={address.unit} onChangeText={(value) => set('unit', value)} />
-    <Field label="ZIP code" placeholder="Five digits" keyboardType="number-pad" autoComplete="postal-code" maxLength={5}
+    <Field icon="location-outline" label="ZIP code" placeholder="Five digits" keyboardType="number-pad" autoComplete="postal-code" maxLength={5}
       value={address.zip} onChangeText={(value) => { void changeZip(value); }}
       hint={failedZip && failedZip === address.zip ? 'ZIP lookup unavailable. Enter or check your city and state.' : undefined} />
     <Field label="City" maxLength={70}

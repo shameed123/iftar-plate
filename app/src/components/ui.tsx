@@ -5,6 +5,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type S
 import { c, common, font } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
+type TypeVariant = 'body' | 'title' | 'sub' | 'small' | 'label';
+
 export const art = {
   icon: require('../../assets/icon.png'),
   table: require('../../assets/table.webp'),
@@ -17,14 +19,32 @@ export function Icon({ name, size = 20, color = c.ink }: { name: IconName; size?
   return <Ionicons name={name} size={size} color={color} aria-hidden accessible={false} />;
 }
 
-export function Type({ children, style, variant = 'body' }: { children: ReactNode; style?: StyleProp<TextStyle>; variant?: 'body' | 'title' | 'sub' | 'small' | 'label' }) {
+export function Type({ children, style, variant = 'body' }: { children: ReactNode; style?: StyleProp<TextStyle>; variant?: TypeVariant }) {
   return <Text style={[styles.type, styles[variant], style]}>{children}</Text>;
 }
 
-export function Brand({ size = 42, titleSize = 27 }: { size?: number; titleSize?: number }) {
-  return <View style={[common.row, { gap: 8 }]}>
-    <Image source={art.icon} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />
-    <Type variant="title" style={{ fontSize: titleSize, lineHeight: titleSize + 4 }}>Iftar Plate</Type>
+export function IconLabel({ icon, children, variant = 'label', color = c.rust, style, textStyle }: {
+  icon: IconName; children: ReactNode; variant?: TypeVariant; color?: string; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle>;
+}) {
+  const title = variant === 'title';
+  return <View style={[styles.iconLabel, title && styles.titleLabel, style]}>
+    <View style={title ? styles.titleIcon : undefined}>
+      <Icon name={icon} size={title ? 22 : variant === 'sub' ? 19 : 15} color={color} />
+    </View>
+    <Type variant={variant} style={[styles.iconLabelText, textStyle]}>{children}</Type>
+  </View>;
+}
+
+export function Brand({ size = 42, titleSize = 27, location }: { size?: number; titleSize?: number; location?: string }) {
+  return <View style={styles.brand}>
+    <Image source={art.icon} style={{ width: size, height: size, borderRadius: Math.round(size * 0.27) }}
+      contentFit="cover" accessible={false} aria-hidden />
+    <View style={styles.brandText}>
+      <Type variant="title" style={{ fontSize: titleSize, lineHeight: titleSize + 4 }}>
+        Iftar <Text style={styles.brandAccent}>Plate</Text>
+      </Type>
+      {location ? <IconLabel icon="location-outline" variant="small" style={styles.brandLocation}>{location}</IconLabel> : null}
+    </View>
   </View>;
 }
 
@@ -39,16 +59,16 @@ export function Button({ label, onPress, icon, tone = 'primary', disabled, style
   </Pressable>;
 }
 
-export function IconButton({ label, name, onPress }: { label: string; name: IconName; onPress: () => void }) {
+export function IconButton({ label, name, onPress, active = false }: { label: string; name: IconName; onPress: () => void; active?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-    style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-    <Icon name={name} size={22} />
+    style={({ pressed }) => [styles.iconButton, active && styles.activeIconButton, pressed && styles.pressed]}>
+    <Icon name={name} size={21} color={active ? c.rust : c.ink} />
   </Pressable>;
 }
 
-export function Field({ label, hint, multiline, style, ...props }: TextInputProps & { label: string; hint?: string }) {
+export function Field({ label, hint, icon, multiline, style, ...props }: TextInputProps & { label: string; hint?: string; icon?: IconName }) {
   return <View style={{ gap: 5 }}>
-    <Type variant="label">{label}</Type>
+    {icon ? <IconLabel icon={icon}>{label}</IconLabel> : <Type variant="label">{label}</Type>}
     <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor={c.muted}
       style={[styles.input, multiline && styles.multiline, style]} />
     {hint ? <Type variant="small">{hint}</Type> : null}
@@ -71,9 +91,9 @@ export function Segments<T extends string>({ options, value, onChange, layout = 
   </View>;
 }
 
-export function Note({ children, error = false }: { children: ReactNode; error?: boolean }) {
+export function Note({ children, error = false, icon = 'information-circle-outline' }: { children: ReactNode; error?: boolean; icon?: IconName }) {
   return <View accessibilityRole={error ? 'alert' : undefined} style={[styles.note, error && { backgroundColor: '#F8DFD6' }]}>
-    <Icon name={error ? 'alert-circle-outline' : 'information-circle-outline'} color={error ? c.rust : c.gold} />
+    <Icon name={error ? 'alert-circle-outline' : icon} color={c.rust} />
     <Type variant="small" style={{ flex: 1, color: c.ink }}>{children}</Type>
   </View>;
 }
@@ -89,13 +109,22 @@ const styles = StyleSheet.create({
   sub: { fontFamily: font.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.55 },
   small: { fontSize: 13, lineHeight: 19, color: c.muted },
   label: { fontFamily: font.bold, fontSize: 14, lineHeight: 19 },
+  brand: { ...common.row, gap: 9 },
+  brandText: { alignItems: 'flex-start' },
+  brandAccent: { color: c.rust },
+  brandLocation: { gap: 3 },
+  iconLabel: { ...common.row, gap: 6 },
+  iconLabelText: { flexShrink: 1 },
+  titleLabel: { gap: 10 },
+  titleIcon: { width: 39, height: 39, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: c.peach },
   button: { paddingHorizontal: 15, minHeight: 46, borderRadius: 13, justifyContent: 'center', alignItems: 'center', gap: 7, flexDirection: 'row', borderWidth: 1 },
-  buttonLabel: { fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
+  buttonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   primary: { borderColor: c.rust, backgroundColor: c.rust },
   outline: { borderColor: c.line, backgroundColor: c.surface },
   pressed: { opacity: 0.72 },
   disabled: { opacity: 0.48 },
-  iconButton: { width: 42, height: 42, borderWidth: 1, borderColor: c.line, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  iconButton: { width: 44, height: 44, borderWidth: 1, borderColor: c.line, borderRadius: 15, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
+  activeIconButton: { borderColor: c.peach, backgroundColor: c.peach },
   input: { minHeight: 46, paddingHorizontal: 13, paddingVertical: 10, borderWidth: 1, borderColor: c.line, borderRadius: 12, backgroundColor: c.surface, color: c.ink, fontFamily: font.body, fontSize: 16 },
   multiline: { minHeight: 92, textAlignVertical: 'top' },
   segments: { padding: 3, gap: 4, flexDirection: 'row', flexWrap: 'nowrap', overflow: 'hidden', borderWidth: 1, borderColor: c.line, borderRadius: 14, backgroundColor: '#F8EDDF' },

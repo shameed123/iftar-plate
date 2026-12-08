@@ -4,7 +4,7 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, pickupDay, pickupTime, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
 import { DateTimeField } from '../src/components/date-time-field';
-import { Button, Field, Icon, Loading, Note, Segments, Type } from '../src/components/ui';
+import { Button, Field, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common, font } from '../src/theme';
 
@@ -61,14 +61,15 @@ function MethodOptions({ value, onChange, labels }: { value: PickupMethod; onCha
   </Pressable>)}</>;
 }
 
-function PickupSummary({ label, value, expanded, onPress, children, ref }: {
-  label: string; value: string; expanded: boolean; onPress: () => void; children: ReactNode; ref?: Ref<PressableInstance>;
+function PickupSummary({ icon, label, value, expanded, onPress, children, ref }: {
+  icon: IconName; label: string; value: string; expanded: boolean; onPress: () => void; children: ReactNode; ref?: Ref<PressableInstance>;
 }) {
   const fieldsId = useId();
   return <View style={s.pickupSummary}>
     <Pressable ref={ref} accessibilityRole="button" aria-expanded={expanded} accessibilityState={{ expanded }}
       {...(Platform.OS === 'web' ? { 'aria-controls': fieldsId } : undefined)}
       accessibilityLabel={`${label}, ${value}`} onPress={onPress} style={[s.summaryButton, expanded && s.expandedSummaryButton]}>
+      <Icon name={icon} size={19} color={c.rust} />
       <View style={s.flex}>
         <Type variant="label">{label}</Type>
         <Text numberOfLines={1} style={s.summaryValue}>{value}</Text>
@@ -222,17 +223,20 @@ export default function OfferScreen() {
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
       <View>
-        <Type variant="title">{availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}</Type>
+        <IconLabel icon={id ? 'create-outline' : 'restaurant-outline'} variant="title">
+          {availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}
+        </IconLabel>
         <Type>{id && form.title ? formatMealTitle(form.title) : 'Share an iftar meal with your community.'}</Type>
       </View>
       {!actor || requiresAddress ? <>
-        <Note>{actor ? 'Add your US address before offering plates.' : 'Sign in to publish a meal and manage your pickups.'}</Note>
-        <Button label={actor ? 'Add your address' : 'Sign in to offer plates'} onPress={() => router.push({ pathname: '/account', params: { next: 'offer', edit: id } })} />
+        <Note icon={actor ? 'location-outline' : 'log-in-outline'}>{actor ? 'Add your US address before offering plates.' : 'Sign in to publish a meal and manage your pickups.'}</Note>
+        <Button icon={actor ? 'location-outline' : 'log-in-outline'} label={actor ? 'Add your address' : 'Sign in to offer plates'}
+          onPress={() => router.push({ pathname: '/account', params: { next: 'offer', edit: id } })} />
       </> : null}
-      {actor && loadError ? <><Note error>{loadError}</Note><Button label="Try again" tone="outline" onPress={() => setRetry((count) => count + 1)} /></> : null}
+      {actor && loadError ? <><Note error>{loadError}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => setRetry((count) => count + 1)} /></> : null}
       {canEdit ? <>
         {availabilityOnly ? <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note> : <>
-          <Type variant="sub" style={s.section}>Meal</Type>
+          <IconLabel icon="restaurant-outline" variant="sub" style={s.section}>Meal</IconLabel>
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
           <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
         </>}
@@ -243,9 +247,9 @@ export default function OfferScreen() {
             hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
         </View>
         {availabilityOnly ? null : <>
-          <Type variant="sub" style={s.section}>Pickup</Type>
-          {id ? <><Type variant="label">Pickup address</Type>{addressFields}</> : (
-            <PickupSummary label="Pickup address" value={pickupAddress} expanded={changingAddress} onPress={() => {
+          <IconLabel icon="bag-handle-outline" variant="sub" style={s.section}>Pickup</IconLabel>
+          {id ? <><IconLabel icon="location-outline">Pickup address</IconLabel>{addressFields}</> : (
+            <PickupSummary icon="location-outline" label="Pickup address" value={pickupAddress} expanded={changingAddress} onPress={() => {
               if (changingAddress) Keyboard.dismiss();
               setChangingAddress(!changingAddress);
             }}>
@@ -253,7 +257,7 @@ export default function OfferScreen() {
             </PickupSummary>
           )}
           {id ? timeFields : (
-            <PickupSummary label="Pickup time" value={pickupTimeSummary(form.day, form.start, form.end)} expanded={changingPickupTime}
+            <PickupSummary icon="time-outline" label="Pickup time" value={pickupTimeSummary(form.day, form.start, form.end)} expanded={changingPickupTime}
               onPress={() => {
                 if (changingPickupTime) Keyboard.dismiss();
                 setChangingPickupTime(!changingPickupTime);
@@ -261,17 +265,17 @@ export default function OfferScreen() {
               {changingPickupTime ? timeFields : null}
             </PickupSummary>
           )}
-          {id ? <><Type variant="label">Pickup method</Type>{methodOptions}</> : (
-            <PickupSummary ref={pickupMethodButton} label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
+          {id ? <><IconLabel icon="hand-left-outline">Pickup method</IconLabel>{methodOptions}</> : (
+            <PickupSummary ref={pickupMethodButton} icon="hand-left-outline" label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
               onPress={() => setChangingPickupMethod((expanded) => !expanded)}>
               {changingPickupMethod ? methodOptions : null}
             </PickupSummary>
           )}
           <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
             hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
-          <Type variant="sub" style={s.section}>Pot return</Type>
+          <IconLabel icon="return-up-back-outline" variant="sub" style={s.section}>Pot return</IconLabel>
           <Type variant="label">Do guests need to return the empty pot?</Type>
-          <Segments options={[{ value: 'no', label: 'No return' }, { value: 'yes', label: 'Return it' }]}
+          <Segments options={[{ value: 'no', label: 'No return', icon: 'remove-circle-outline' }, { value: 'yes', label: 'Return it', icon: 'return-up-back-outline' }]}
             value={form.returnRequired ? 'yes' : 'no'} onChange={(value) => change('returnRequired', value === 'yes')} />
           {form.returnRequired ? <>
             <Type variant="label">How should guests return it?</Type>
@@ -279,10 +283,10 @@ export default function OfferScreen() {
             <Field label="Pot return instructions (optional)" placeholder="e.g. Please return the pot the next day." maxLength={120}
               hint={`${form.returnNotes.length}/120 characters`} value={form.returnNotes} onChangeText={(v) => change('returnNotes', v)} />
           </> : null}
-          <Note>Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
-          <Type variant="sub" style={s.section}>Allergens</Type>
+          <Note icon="lock-closed-outline">Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
+          <IconLabel icon="leaf-outline" variant="sub" style={s.section}>Allergens</IconLabel>
           <Type variant="label">Do you know which allergens are present?</Type>
-          <Segments options={[{ value: 'unknown', label: 'Unknown' }, { value: 'known', label: 'Known' }]}
+          <Segments options={[{ value: 'unknown', label: 'Unknown', icon: 'help-circle-outline' }, { value: 'known', label: 'Known', icon: 'checkmark-circle-outline' }]}
             value={form.allergenStatus} onChange={changeAllergenStatus} />
           <Type variant="small">Select any allergens you know are present.</Type>
           <View style={s.chips}>
@@ -301,10 +305,11 @@ export default function OfferScreen() {
           ) : null}
         </>}
         {error ? <Note error>{error}</Note> : null}
-        <Button label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : 'Publish listing'} disabled={busy} onPress={() => { void submit(); }} />
-        {reloadEdit ? <Button label="Reload listing" tone="outline" onPress={() => setRetry((count) => count + 1)} /> : null}
+        <Button icon={id ? 'checkmark-outline' : 'megaphone-outline'}
+          label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : 'Publish listing'} disabled={busy} onPress={() => { void submit(); }} />
+        {reloadEdit ? <Button icon="refresh-outline" label="Reload listing" tone="outline" onPress={() => setRetry((count) => count + 1)} /> : null}
       </> : null}
-      {id && actor ? <Button label="Back to My Listings" tone="outline" onPress={openListings} /> : null}
+      {id && actor ? <Button icon="arrow-back-outline" label="Back to My Listings" tone="outline" onPress={openListings} /> : null}
     </ScrollView>
   </KeyboardAvoidingView>;
 }

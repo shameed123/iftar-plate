@@ -5,7 +5,7 @@ import { localDay, request, showError, type AvailableListing } from '../src/api'
 import { CrescentScene } from '../src/components/decor';
 import { PlateCard } from '../src/components/listing-card';
 import { ZipAreaMap } from '../src/components/neighborhood-map';
-import { Button, Field, Icon, IconButton, Loading, Note, Segments, Type } from '../src/components/ui';
+import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type } from '../src/components/ui';
 import { c, common, font } from '../src/theme';
 import { sortByDistance, useBrowseLocation } from '../src/location';
 
@@ -63,10 +63,11 @@ export default function BrowseScreen() {
           placeholderTextColor={c.muted} maxLength={100} value={query} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} onChangeText={(value) => { setPinned(''); setQuery(value); }} />
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={7}><Icon name="close" size={17} /></Pressable> : null}
       </View>
-      <IconButton label="Filter plates by ZIP or date" name={day || zip ? 'filter' : 'options-outline'} onPress={() => { setDateInput(day); setZipInput(zip); setFilterError(''); setFiltersOpen(true); }} />
+      <IconButton label="Filter plates by ZIP or date" name={day || zip ? 'filter' : 'options-outline'} active={Boolean(day || zip)}
+        onPress={() => { setDateInput(day); setZipInput(zip); setFilterError(''); setFiltersOpen(true); }} />
     </View>
     <Segments options={[...displayOptions]} value={display} onChange={setDisplay} layout="separate" />
-    {position ? <Type variant="small">Showing the closest plates first.</Type> :
+    {position ? <IconLabel icon="navigate-outline" variant="small">Showing the closest plates first.</IconLabel> :
       <Button label={locating ? 'Finding your location…' : 'Use my location'} tone="outline" icon="navigate-outline"
         disabled={locating} onPress={() => { void useCurrentLocation(); }} style={s.locationButton} />}
     {locationMessage ? <View style={s.locationHelp}>
@@ -74,35 +75,37 @@ export default function BrowseScreen() {
       <Button label="Search by ZIP" tone="outline" icon="search-outline" style={s.locationButton} onPress={() => searchInput.current?.focus()} />
     </View> : null}
     {day || zip ? <View style={common.spread}>
-      <Type variant="small">{[zip ? `ZIP ${zip}` : '', day].filter(Boolean).join(' · ')}</Type>
-      <Pressable accessibilityRole="button" onPress={reset}><Type variant="label" style={{ color: c.rust }}>Reset filters</Type></Pressable>
+      <IconLabel icon={zip ? 'location-outline' : 'calendar-outline'} variant="small">{[zip ? `ZIP ${zip}` : '', day].filter(Boolean).join(' · ')}</IconLabel>
+      <Pressable accessibilityRole="button" onPress={reset}><IconLabel icon="refresh-outline" textStyle={s.reset}>Reset filters</IconLabel></Pressable>
     </View> : null}
-    {error ? <View style={{ gap: 8 }}><Note error>{error}</Note><Button label="Try again" tone="outline" onPress={() => setRefresh((value) => value + 1)} /></View> : null}
+    {error ? <View style={{ gap: 8 }}><Note error>{error}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => setRefresh((value) => value + 1)} /></View> : null}
     {!error && display === 'map' ? <ZipAreaMap listings={ordered} position={position} selected={pinned} onSelect={setPinned} /> : null}
     {loading ? <Loading /> : null}
     {!loading && !error ? <>
-      <Type variant="label" style={s.heading}>{display === 'map' && pinned ? `ZIP ${pinned}` : query || day || zip ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}</Type>
+      <IconLabel icon={display === 'map' && pinned ? 'location-outline' : 'restaurant-outline'} textStyle={s.heading}>
+        {display === 'map' && pinned ? `ZIP ${pinned}` : query || day || zip ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}
+      </IconLabel>
       {filtered.length ? filtered.map((item) => <PlateCard key={item.id} item={item} />) : <View style={s.empty}>
         <Icon name="restaurant-outline" size={29} color={c.gold} />
         <Type variant="sub">No plates found</Type>
         <Type variant="small">Try another search or check again later.</Type>
-        {query || day || zip || pinned ? <Button label="Clear search and filters" tone="outline" onPress={reset} /> : null}
+        {query || day || zip || pinned ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
       </View>}
     </> : null}
     <Modal transparent visible={filtersOpen} animationType="fade" onRequestClose={() => setFiltersOpen(false)}>
       <View style={s.backdrop}>
         <View style={s.modal} accessibilityViewIsModal>
-          <View style={common.spread}><Type variant="sub">Filter plates</Type><IconButton label="Close filters" name="close" onPress={() => setFiltersOpen(false)} /></View>
-          <Type variant="label">Pickup date</Type>
+          <View style={common.spread}><IconLabel icon="options-outline" variant="sub">Filter plates</IconLabel><IconButton label="Close filters" name="close" onPress={() => setFiltersOpen(false)} /></View>
+          <IconLabel icon="calendar-outline">Pickup date</IconLabel>
           <View style={s.chips}>
             {[{ date: '', label: 'Any date' }, { date: localDay(), label: 'Today' }, { date: localDay(new Date(Date.now() + 86400000)), label: 'Tomorrow' }].map((item) =>
               <Button key={item.label} label={item.label} tone={dateInput === item.date ? 'primary' : 'outline'} onPress={() => { setDateInput(item.date); setFilterError(''); }} />)}
           </View>
           <Field label="Specific date (optional)" placeholder="YYYY-MM-DD" value={dateInput} onChangeText={(value) => { setDateInput(value); setFilterError(''); }} maxLength={10} />
-          <Field label="Pickup ZIP code (optional)" placeholder="Five digits" keyboardType="number-pad" maxLength={5} value={zipInput}
+          <Field icon="location-outline" label="Pickup ZIP code (optional)" placeholder="Five digits" keyboardType="number-pad" maxLength={5} value={zipInput}
             onChangeText={(value) => { setZipInput(value.replace(/\D/g, '')); setFilterError(''); }} />
           {filterError ? <Note error>{filterError}</Note> : null}
-          <Button label="Show results" onPress={() => {
+          <Button icon="search-outline" label="Show results" onPress={() => {
             const date = new Date(dateInput + 'T12:00:00Z');
             if (dateInput && (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput) || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== dateInput)) {
               setFilterError('Enter a valid date as YYYY-MM-DD.');
@@ -126,6 +129,7 @@ const s = StyleSheet.create({
   locationButton: { alignSelf: 'flex-start' },
   locationHelp: { gap: 8 },
   heading: { color: c.rust, fontSize: 12, letterSpacing: 1.65 },
+  reset: { color: c.rust },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 31, paddingHorizontal: 12 },
   backdrop: { flex: 1, backgroundColor: '#2D1B1366', alignItems: 'center', justifyContent: 'center', padding: 17 },
   modal: { width: '100%', maxWidth: 450, borderRadius: 19, padding: 17, gap: 12, backgroundColor: c.surface },

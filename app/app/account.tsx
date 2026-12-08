@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { auth, emptyAddress, request, showError, type AddressProfile } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
-import { Button, Field, Loading, Note, Segments, Type } from '../src/components/ui';
+import { Button, Field, IconLabel, Loading, Note, Segments, Type } from '../src/components/ui';
 import { common } from '../src/theme';
 
 export default function AccountScreen() {
@@ -79,24 +79,24 @@ export default function AccountScreen() {
   }
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
-    <View><Type variant="title">{actor ? 'Your account' : 'Welcome to Iftar Plate'}</Type>
+    <View><IconLabel icon="person-outline" variant="title">{actor ? 'Your account' : 'Welcome to Iftar Plate'}</IconLabel>
       <Type variant="small">{session.data?.user.email ?? 'Sign in to reserve an iftar or offer a plate.'}</Type></View>
     {session.isPending ? <Loading /> : actor ? <>
       <Type variant="sub">{session.data?.user.name}</Type>
-      {profile === undefined ? error ? <Button label="Reload address" tone="outline" onPress={() => { setError(''); setReload((value) => value + 1); }} /> : <Loading /> : null}
+      {profile === undefined ? error ? <Button icon="refresh-outline" label="Reload address" tone="outline" onPress={() => { setError(''); setReload((value) => value + 1); }} /> : <Loading /> : null}
       {profile === null || (profile && editAddress) ? <>
-        <Type variant="sub">{profile ? 'Update your address' : 'Add your US address'}</Type>
+        <IconLabel icon="location-outline" variant="sub">{profile ? 'Update your address' : 'Add your US address'}</IconLabel>
         <AddressFields address={address} onChange={setAddress} />
-        <Note>We check your street address with the US Census Geocoder. Your saved address is private.</Note>
-        <Button label={busy ? 'Checking address…' : 'Save address'} onPress={() => { void saveAddress(); }} disabled={busy} />
+        <Note icon="lock-closed-outline">We check your street address with the US Census Geocoder. Your saved address is private.</Note>
+        <Button icon="checkmark-outline" label={busy ? 'Checking address…' : 'Save address'} onPress={() => { void saveAddress(); }} disabled={busy} />
       </> : null}
       {profile && !editAddress ? <>
-        <Type variant="label">Saved address</Type>
+        <IconLabel icon="location-outline">Saved address</IconLabel>
         <Type>{profile.address.street}{profile.address.unit ? `, ${profile.address.unit}` : ''}, {profile.address.city}, {profile.address.state} {profile.address.zip}</Type>
-        <Button tone="outline" label="Edit address" onPress={() => { setError(''); setEditAddress(true); }} />
-        <Button label="Continue" onPress={continueTo} />
+        <Button tone="outline" icon="create-outline" label="Edit address" onPress={() => { setError(''); setEditAddress(true); }} />
+        <Button icon="arrow-forward-outline" label="Continue" onPress={continueTo} />
       </> : null}
-      <Button tone="outline" label="Sign out" disabled={busy} onPress={() => {
+      <Button tone="outline" icon="log-out-outline" label="Sign out" disabled={busy} onPress={() => {
         setBusy(true); setError('');
         void auth.signOut().then((result) => {
           if (result.error) throw new Error(result.error.message ?? 'Sign-out failed.');
@@ -104,16 +104,17 @@ export default function AccountScreen() {
         }).catch((err) => setError(showError(err))).finally(() => setBusy(false));
       }} />
     </> : <>
-      <Segments options={[{ label: 'Sign in', value: 'login' }, { label: 'Create account', value: 'register' }]} value={mode} onChange={(value) => { setMode(value); setError(''); }} />
-      {mode === 'register' ? <Field label="Name" value={name} onChangeText={setName} autoComplete="name" /> : null}
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+      <Segments options={[{ label: 'Sign in', value: 'login', icon: 'log-in-outline' }, { label: 'Create account', value: 'register', icon: 'person-add-outline' }]} value={mode} onChange={(value) => { setMode(value); setError(''); }} />
+      {mode === 'register' ? <Field icon="person-outline" label="Name" value={name} onChangeText={setName} autoComplete="name" /> : null}
+      <Field icon="mail-outline" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
+      <Field icon="lock-closed-outline" label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
       {mode === 'register' ? <>
-        <Type variant="sub">US street address</Type>
+        <IconLabel icon="location-outline" variant="sub">US street address</IconLabel>
         <AddressFields address={address} onChange={setAddress} />
-        <Note>A street address is required to offer or reserve plates. The US Census Geocoder checks the address, and your registration address stays private.</Note>
+        <Note icon="lock-closed-outline">A street address is required to offer or reserve plates. The US Census Geocoder checks the address, and your registration address stays private.</Note>
       </> : null}
-      <Button label={busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'} disabled={busy} onPress={() => { void submit(); }} />
+      <Button icon={mode === 'register' ? 'person-add-outline' : 'log-in-outline'}
+        label={busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'} disabled={busy} onPress={() => { void submit(); }} />
     </>}
     {error ? <Note error>{error}</Note> : null}
   </ScrollView>;

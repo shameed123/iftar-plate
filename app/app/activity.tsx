@@ -4,30 +4,26 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
 import { PlatePhoto } from '../src/components/plate-photo';
 import { PlateProgress } from '../src/components/plate-progress';
-import { Button, Icon, IconButton, Loading, Note, Segments, Type } from '../src/components/ui';
+import { Button, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common } from '../src/theme';
 
 const statusCopy: Record<Status, string> = { reserved: 'Reserved', picked_up: 'Picked up', canceled: 'Canceled', expired: 'Expired' };
+const statusIcons: Record<Status, IconName> = {
+  reserved: 'bookmark-outline', picked_up: 'checkmark-circle-outline', canceled: 'close-circle-outline', expired: 'time-outline',
+};
 const canceledColor = '#A52B2B';
 
-function StatusMark({ status }: { status?: Status }) {
-  if (status === 'picked_up') return <Icon name="checkmark-circle" color={c.green} />;
-  if (status === 'canceled') return <Icon name="close-circle" color={canceledColor} />;
-  return null;
-}
-
 function PlateSummary({ listing, label, status }: { listing: Listing; label: string; status?: Status }) {
+  const color = status === 'canceled' ? canceledColor : c.green;
   return <View style={s.summary}>
-    <StatusMark status={status} />
     {listing.photo ? <PlatePhoto photo={listing.photo} style={s.photo} /> : null}
     <View style={{ flex: 1, gap: 2 }}>
       <Type variant="sub" style={{ fontSize: 20, lineHeight: 24 }}>{formatMealTitle(listing.title)}</Type>
-      <Type variant="small">{pickupArea(listing)} · {pickupDay(listing)}</Type>
-      <Type variant="small">{pickupTime(listing)}</Type>
-    </View>
-    <View style={[s.status, status === 'canceled' && s.canceledBadge]}>
-      <Type variant="small" style={status === 'canceled' ? s.canceledText : s.completedText}>{label}</Type>
+      <IconLabel icon="location-outline" variant="small">{pickupArea(listing)}</IconLabel>
+      <IconLabel icon="calendar-outline" variant="small">{pickupDay(listing)} · {pickupTime(listing)}</IconLabel>
+      <IconLabel icon={status ? statusIcons[status] : label === 'Open' ? 'ellipse-outline' : 'lock-closed-outline'}
+        variant="small" color={color} textStyle={{ color }} style={[s.status, status === 'canceled' && s.canceledBadge]}>{label}</IconLabel>
     </View>
   </View>;
 }
@@ -74,16 +70,16 @@ export default function ActivityScreen() {
   }
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content}>
-    <View><Type variant="title">Activity</Type><Type>Manage your pickups and the meals you’ve offered.</Type></View>
+    <View><IconLabel icon="calendar-outline" variant="title">Activity</IconLabel><Type>Manage your pickups and the meals you’ve offered.</Type></View>
     {session.isPending ? <Loading /> : null}
-    {!session.isPending && !actor ? <><Note>Sign in to see your pickups and listings.</Note><Button label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity' } })} /></> : null}
+    {!session.isPending && !actor ? <><Note icon="log-in-outline">Sign in to see your pickups and listings.</Note><Button icon="log-in-outline" label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity' } })} /></> : null}
     {actor ? <>
-      <Segments options={[{ value: 'pickups', label: 'My Pickups' }, { value: 'listings', label: 'My Listings' }]} value={tab} onChange={setTab} />
-      {params.reserved && tab === 'pickups' ? <Note>{params.reserved} {params.reserved === '1' ? 'plate' : 'plates'} reserved. Your pickup details are below.</Note> : null}
-      {params.published && tab === 'listings' ? <Note>{params.published === 'updated' ? 'Your changes are saved.' : 'Your listing is live.'}</Note> : null}
+      <Segments options={[{ value: 'pickups', label: 'My Pickups', icon: 'bag-handle-outline' }, { value: 'listings', label: 'My Listings', icon: 'list-outline' }]} value={tab} onChange={setTab} />
+      {params.reserved && tab === 'pickups' ? <Note icon="checkmark-circle-outline">{params.reserved} {params.reserved === '1' ? 'plate' : 'plates'} reserved. Your pickup details are below.</Note> : null}
+      {params.published && tab === 'listings' ? <Note icon="checkmark-circle-outline">{params.published === 'updated' ? 'Your changes are saved.' : 'Your listing is live.'}</Note> : null}
       {error ? <Note error>{error}</Note> : null}
       {!data && !error ? <Loading /> : null}
-      {!data && error ? <Button label="Try again" tone="outline" onPress={() => { setError(''); setRefresh((value) => value + 1); }} /> : null}
+      {!data && error ? <Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => { setError(''); setRefresh((value) => value + 1); }} /> : null}
       {data && tab === 'pickups' ? <>
         {hasCanceled ? <Pressable accessibilityRole="checkbox" aria-checked={showCanceled} accessibilityState={{ checked: showCanceled }}
           onPress={() => setCanceledFor(showCanceled ? undefined : actor)} style={s.checkbox}>
@@ -92,7 +88,7 @@ export default function ActivityScreen() {
         </Pressable> : null}
         {visiblePickups.length ? visiblePickups.map((pickup) => <View key={pickup.id} style={s.card}>
           <PlateSummary listing={pickup.listing} label={statusCopy[pickup.status]} status={pickup.status} />
-          <View style={s.section}><Type variant="label">Quantity</Type><Type>{pickup.quantity} {pickup.quantity === 1 ? 'plate' : 'plates'}</Type></View>
+          <View style={s.section}><IconLabel icon="restaurant-outline">Quantity</IconLabel><Type>{pickup.quantity} {pickup.quantity === 1 ? 'plate' : 'plates'}</Type></View>
           {pickup.address ? <View style={s.pickup}>
             <Icon name="location-outline" color={c.rust} />
             <View style={{ flex: 1 }}><Type variant="label">{pickup.status === 'picked_up' ? 'Pot return address' : 'Pickup address'}</Type><Type>{pickup.address}</Type>
@@ -103,9 +99,9 @@ export default function ActivityScreen() {
             <View style={{ flex: 1 }}><Type variant="label">Return the empty pot</Type>
               <Type variant="small">{returnLabel[pickup.listing.returnMethod]}{pickup.returnNotes ? ` · ${pickup.returnNotes}` : ''}</Type></View>
           </View> : null}
-          {pickup.status === 'reserved' ? <Button tone="outline" label="Cancel reservation" disabled={busy}
+          {pickup.status === 'reserved' ? <Button tone="outline" icon="close-circle-outline" label="Cancel reservation" disabled={busy}
             onPress={() => setConfirm({ title: 'Cancel reservation?', body: 'These plates will be released for someone else to reserve.', action: `/reservations/${pickup.id}/cancel` })} /> : null}
-        </View>) : <><Note>{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button label="Find an iftar" onPress={() => router.replace('/')} /></>}
+        </View>) : <><Note icon="bag-handle-outline">{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button icon="compass-outline" label="Find an iftar" onPress={() => router.replace('/')} /></>}
       </> : null}
       {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
         const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
@@ -114,26 +110,26 @@ export default function ActivityScreen() {
           <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} status={listing.canceledAt ? 'canceled' : undefined} />
           <PlateProgress offered={listing.quantity} pickedUp={pickedUp} />
           {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
-            <StatusMark status={item.status} />
+            <Icon name={statusIcons[item.status]} color={item.status === 'canceled' ? canceledColor : item.status === 'picked_up' ? c.green : c.muted} />
             <View style={{ flex: 1 }}>
               <Type variant="label">{item.recipient} · {item.quantity} {item.quantity === 1 ? 'plate' : 'plates'}</Type>
               <Type variant="small" style={item.status === 'canceled' ? s.canceledText : item.status === 'picked_up' ? s.completedText : undefined}>{statusCopy[item.status]}</Type>
             </View>
-            {item.status === 'reserved' && active ? <Button label="Mark picked up" tone="outline" disabled={busy} onPress={() => { void run(`/reservations/${item.id}/pickup`); }} /> : null}
+            {item.status === 'reserved' && active ? <Button icon="checkmark-outline" label="Mark picked up" tone="outline" disabled={busy} onPress={() => { void run(`/reservations/${item.id}/pickup`); }} /> : null}
           </View>)}
           {active ? <View style={s.actions}>
-            <Button tone="outline" label={listing.reservations.length ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
-            <Button tone="outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
+            <Button tone="outline" icon="create-outline" label={listing.reservations.length ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
+            <Button tone="outline" icon="close-circle-outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
           </View> : null}
         </View>;
-      }) : <><Note>You haven’t offered any plates yet.</Note><Button label="Offer a plate" onPress={() => router.replace('/offer')} /></> : null}
+      }) : <><Note icon="restaurant-outline">You haven’t offered any plates yet.</Note><Button icon="add-circle-outline" label="Offer a plate" onPress={() => router.replace('/offer')} /></> : null}
     </> : null}
     <Modal transparent animationType="fade" visible={Boolean(confirm)} onRequestClose={() => { if (!busy) setConfirm(undefined); }}>
       <View style={s.backdrop}><View style={s.modal} accessibilityViewIsModal>
-        <View style={common.spread}><Type variant="sub">{confirm?.title}</Type>
+        <View style={common.spread}><IconLabel icon="alert-circle-outline" variant="sub">{confirm?.title}</IconLabel>
           <IconButton label="Close confirmation" name="close" onPress={() => { if (!busy) setConfirm(undefined); }} /></View>
         <Type>{confirm?.body}</Type>
-        <Button label={busy ? 'Canceling…' : 'Yes, cancel'} disabled={busy} onPress={() => { if (confirm) void run(confirm.action); }} />
+        <Button icon="close-circle-outline" label={busy ? 'Canceling…' : 'Yes, cancel'} disabled={busy} onPress={() => { if (confirm) void run(confirm.action); }} />
         <Button tone="outline" label="Keep it" disabled={busy} onPress={() => setConfirm(undefined)} />
       </View></View>
     </Modal>
@@ -145,7 +141,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 12, gap: 12 },
   summary: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   photo: { width: 62, height: 62, borderRadius: 9 },
-  status: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: c.sage },
+  status: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 3, marginTop: 2, borderRadius: 6, backgroundColor: c.sage },
   canceledBadge: { backgroundColor: '#F8DFD6' },
   canceledText: { color: canceledColor },
   completedText: { color: c.green },
