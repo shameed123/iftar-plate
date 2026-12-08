@@ -85,6 +85,7 @@ export function getInventory(transaction: DbTransaction | typeof db, listingId: 
   const committed = inArray(reservations.status, ['reserved', 'picked_up']);
   return transaction.select({
     used: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${committed}), 0)::integer`,
+    pickedUpQuantity: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.status} = 'picked_up'), 0)::integer`,
     recipientUsed: recipientId
       ? sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${committed} and ${reservations.recipientId} = ${recipientId}), 0)::integer`
       : sql<number>`0`,

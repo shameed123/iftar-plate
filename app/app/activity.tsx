@@ -3,21 +3,32 @@ import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
 import { PlatePhoto } from '../src/components/plate-photo';
+import { PlateProgress } from '../src/components/plate-progress';
 import { Button, Icon, IconButton, Loading, Note, Segments, Type } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common } from '../src/theme';
 
 const statusCopy: Record<Status, string> = { reserved: 'Reserved', picked_up: 'Picked up', canceled: 'Canceled', expired: 'Expired' };
+const canceledColor = '#A52B2B';
 
-function PlateSummary({ listing, label }: { listing: Listing; label: string }) {
+function StatusMark({ status }: { status?: Status }) {
+  if (status === 'picked_up') return <Icon name="checkmark-circle" color={c.green} />;
+  if (status === 'canceled') return <Icon name="close-circle" color={canceledColor} />;
+  return null;
+}
+
+function PlateSummary({ listing, label, status }: { listing: Listing; label: string; status?: Status }) {
   return <View style={s.summary}>
+    <StatusMark status={status} />
     {listing.photo ? <PlatePhoto photo={listing.photo} style={s.photo} /> : null}
     <View style={{ flex: 1, gap: 2 }}>
       <Type variant="sub" style={{ fontSize: 20, lineHeight: 24 }}>{formatMealTitle(listing.title)}</Type>
       <Type variant="small">{pickupArea(listing)} · {pickupDay(listing)}</Type>
       <Type variant="small">{pickupTime(listing)}</Type>
     </View>
-    <View style={s.status}><Type variant="small" style={{ color: c.green }}>{label}</Type></View>
+    <View style={[s.status, status === 'canceled' && s.canceledBadge]}>
+      <Type variant="small" style={status === 'canceled' ? s.canceledText : s.completedText}>{label}</Type>
+    </View>
   </View>;
 }
 
@@ -80,7 +91,7 @@ export default function ActivityScreen() {
           <Type variant="label">Show canceled reservations</Type>
         </Pressable> : null}
         {visiblePickups.length ? visiblePickups.map((pickup) => <View key={pickup.id} style={s.card}>
-          <PlateSummary listing={pickup.listing} label={statusCopy[pickup.status]} />
+          <PlateSummary listing={pickup.listing} label={statusCopy[pickup.status]} status={pickup.status} />
           <View style={s.section}><Type variant="label">Quantity</Type><Type>{pickup.quantity} {pickup.quantity === 1 ? 'plate' : 'plates'}</Type></View>
           {pickup.address ? <View style={s.pickup}>
             <Icon name="location-outline" color={c.rust} />
@@ -98,11 +109,16 @@ export default function ActivityScreen() {
       </> : null}
       {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
         const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
+        const pickedUp = listing.reservations.reduce((total, item) => item.status === 'picked_up' ? total + item.quantity : total, 0);
         return <View key={listing.id} style={s.card}>
-          <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} />
-          <View style={s.section}><Type variant="label">Plates offered</Type><Type>{listing.quantity}</Type></View>
+          <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} status={listing.canceledAt ? 'canceled' : undefined} />
+          <PlateProgress offered={listing.quantity} pickedUp={pickedUp} />
           {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
-            <View style={{ flex: 1 }}><Type variant="label">{item.recipient} · {item.quantity} {item.quantity === 1 ? 'plate' : 'plates'}</Type><Type variant="small">{statusCopy[item.status]}</Type></View>
+            <StatusMark status={item.status} />
+            <View style={{ flex: 1 }}>
+              <Type variant="label">{item.recipient} · {item.quantity} {item.quantity === 1 ? 'plate' : 'plates'}</Type>
+              <Type variant="small" style={item.status === 'canceled' ? s.canceledText : item.status === 'picked_up' ? s.completedText : undefined}>{statusCopy[item.status]}</Type>
+            </View>
             {item.status === 'reserved' && active ? <Button label="Mark picked up" tone="outline" disabled={busy} onPress={() => { void run(`/reservations/${item.id}/pickup`); }} /> : null}
           </View>)}
           {active ? <View style={s.actions}>
@@ -130,6 +146,9 @@ const s = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   photo: { width: 62, height: 62, borderRadius: 9 },
   status: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: c.sage },
+  canceledBadge: { backgroundColor: '#F8DFD6' },
+  canceledText: { color: canceledColor },
+  completedText: { color: c.green },
   section: { ...common.spread, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 },
   pickup: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 9, padding: 10, backgroundColor: '#F5E8D6' },
   reservation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },

@@ -141,7 +141,7 @@ app.get('/api/listings/:id', async (c) => {
   const { ownerId, ...publicListing } = listing;
   const owner = actor?.id === ownerId;
   if (listing.canceledAt && !owner) throw new RequestError(404, 'This listing was canceled.');
-  const { used, recipientUsed, hasReservations } = await getInventory(db, id, actor?.id);
+  const { used, recipientUsed, hasReservations, pickedUpQuantity } = await getInventory(db, id, actor?.id);
   const closed = Boolean(listing.canceledAt) || listing.endsAt <= new Date();
   const editMode = closed ? 'closed' : hasReservations ? 'availability' : 'details';
   let privatePickup;
@@ -153,6 +153,7 @@ app.get('/api/listings/:id', async (c) => {
     ...publicListing,
     mapCenter: zipCenter(listing.pickupZip),
     remaining: Math.max(0, listing.quantity - used),
+    pickedUpQuantity,
     maxReservable: owner || closed ? 0 : allowedQuantity(listing, used, recipientUsed),
     owner,
     editing: owner ? { mode: editMode, committedQuantity: used } : undefined,

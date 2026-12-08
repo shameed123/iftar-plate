@@ -70,6 +70,7 @@ export interface Listing {
 }
 export interface AvailableListing extends Listing { remaining: number; mapCenter: MapCenter | null }
 export interface DetailedListing extends AvailableListing {
+  pickedUpQuantity?: number;
   maxReservable: number;
   owner: boolean;
   editing?: { mode: 'details' | 'availability' | 'closed'; committedQuantity: number };
