@@ -15,6 +15,9 @@ const nearbyMiles = 25;
 const zipPattern = /^\d{5}$/;
 const emptyListings: AvailableListing[] = [];
 
+type ListingPage = { listings: AvailableListing[]; nextCursor: string | null };
+type BrowseResult = Partial<ListingPage> & { search: string; error?: string; loadingMore?: boolean; loadMoreError?: string };
+
 function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, ...props }: Pick<TextInputProps, 'placeholder' | 'returnKeyType' | 'onSubmitEditing'> & {
   label: string;
   icon: IconName;
@@ -46,7 +49,8 @@ export default function BrowseScreen() {
   const [zipInput, setZipInput] = useState('');
   const [pinned, setPinned] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [result, setResult] = useState<{ search: string; listings?: AvailableListing[]; error?: string }>();
+  const [result, setResult] = useState<BrowseResult>();
+  const moreRequest = useRef<AbortController | null>(null);
   const [zipLookup, setZipLookup] = useState<{ zip: string; center: MapCenter | null }>();
   const [refresh, setRefresh] = useState(0);
   const meal = mealQuery.trim();
@@ -55,11 +59,13 @@ export default function BrowseScreen() {
   const city = activeZip ? '' : place;
   const nearbyPosition = place ? undefined : position;
   const locatingNearby = locating && !place;
+  const paged = display === 'list' && !place && !nearbyPosition;
   const params = new URLSearchParams();
   if (meal) params.set('meal', meal);
   if (city) params.set('city', city);
   if (day) params.set('date', day);
   if (activeZip) params.set('zip', activeZip);
+  if (paged) params.set('paged', '1');
   const search = params.toString();
   const matchingResult = result?.search === search ? result : undefined;
   const plates = matchingResult?.listings ?? emptyListings;
@@ -71,13 +77,50 @@ export default function BrowseScreen() {
 
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void request<AvailableListing[]>(`/listings?${search}`, { signal: controller.signal })
-        .then((listings) => { if (!controller.signal.aborted) setResult({ search, listings }); })
-        .catch((err) => { if (!controller.signal.aborted) setResult({ search, error: showError(err) }); });
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      try {
+        const path = `/listings?${search}`;
+        const page = paged
+          ? await request<ListingPage>(path, { signal })
+          : { listings: await request<AvailableListing[]>(path, { signal }) };
+        if (!signal.aborted) setResult({ search, ...page });
+      } catch (error) {
+        if (!signal.aborted) setResult({ search, error: showError(error) });
+      }
     }, meal || city ? 180 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [search, meal, city, refresh]));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      moreRequest.current?.abort();
+      moreRequest.current = null;
+    };
+  }, [search, meal, city, paged, refresh]));
+
+  async function loadMore() {
+    if (!matchingResult?.listings || !matchingResult.nextCursor || moreRequest.current) return;
+    const { listings, nextCursor } = matchingResult;
+    const controller = new AbortController();
+    moreRequest.current = controller;
+    const pending = { ...matchingResult, loadingMore: true, loadMoreError: undefined };
+    setResult(pending);
+
+    try {
+      const page = await request<ListingPage>(`/listings?${search}&cursor=${encodeURIComponent(nextCursor)}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const loadedIds = new Set(listings.map((listing) => listing.id));
+      const newListings = page.listings.filter((listing) => !loadedIds.has(listing.id));
+      setResult((current) => current === pending
+        ? { search, listings: [...listings, ...newListings], nextCursor: page.nextCursor }
+        : current);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setResult((current) => current === pending ? { ...pending, loadingMore: false, loadMoreError: showError(error) } : current);
+      }
+    } finally {
+      if (moreRequest.current === controller) moreRequest.current = null;
+    }
+  }
 
   useEffect(() => {
     if (!mapZip) return;
@@ -163,6 +206,9 @@ export default function BrowseScreen() {
         <Type variant="small">{nearbyPosition ? 'Try another city or ZIP.' : 'Try another search or check again later.'}</Type>
         {meal || day || place || pinned ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
       </View>}
+      {matchingResult?.loadMoreError ? <Note error>{matchingResult.loadMoreError}</Note> : null}
+      {matchingResult?.nextCursor ? <Button tone="outline" label={matchingResult.loadingMore ? 'Loading more…' : 'Load more'}
+        disabled={matchingResult.loadingMore} onPress={() => void loadMore()} /> : null}
     </> : null}
     <Modal transparent visible={filtersOpen} animationType="fade" onRequestClose={() => setFiltersOpen(false)}>
       <View style={s.backdrop}>

@@ -105,19 +105,25 @@ export async function lockListing(transaction: DbTransaction, id: string) {
   return listing;
 }
 
+const listingPageSize = 25;
+
 export async function searchListings({ q, meal, city, zip, date }: {
   q: string;
   meal: string;
   city: string;
   zip?: string;
   date?: string;
-}) {
+}, page?: { after?: [startsAt: string, id: string] }) {
   const stock = sql<number>`(${listings.quantity} - coalesce((select sum(${reservations.quantity}) from ${reservations}
     where ${reservations.listingId} = ${listings.id} and ${reservations.status} in ('reserved', 'picked_up')), 0))::integer`;
   const text = q.trim().toLowerCase();
   const mealText = meal.trim().toLowerCase();
   const cityText = city.trim().replace(/,\s*(?=\w)/g, ' ').replace(/\s+/g, ' ').toLowerCase();
-  const results = await db.select({ ...listingSelection, remaining: stock }).from(listings)
+  const after = page?.after;
+  const cursorStart = page
+    ? sql<string>`to_char(${listings.startsAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+    : sql<null>`null`;
+  const query = db.select({ ...listingSelection, remaining: stock, cursorStart }).from(listings)
     .where(and(
       isNull(listings.canceledAt),
       gt(listings.endsAt, new Date()),
@@ -127,6 +133,13 @@ export async function searchListings({ q, meal, city, zip, date }: {
       mealText ? sql`position(${mealText} in lower(concat_ws(' ', ${listings.title}, ${listings.description}))) > 0` : undefined,
       cityText ? sql`position(${cityText} in lower(concat_ws(' ', ${listings.pickupCity}, ${listings.pickupState}))) > 0` : undefined,
       date ? sql`(${listings.startsAt} at time zone ${listings.timeZone})::date = ${date}::date` : undefined,
+      after ? sql`(${listings.startsAt}, ${listings.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)` : undefined,
     )).orderBy(listings.startsAt, listings.id);
-  return results.map((listing) => ({ ...listing, mapCenter: zipCenter(listing.pickupZip) }));
+  const results = await (page ? query.limit(listingPageSize + 1) : query);
+  const hasMore = !!page && results.length > listingPageSize;
+  if (hasMore) results.pop();
+  const last = results.at(-1);
+  const matches = results.map(({ cursorStart, ...listing }) => ({ ...listing, mapCenter: zipCenter(listing.pickupZip) }));
+  if (!page) return matches;
+  return { listings: matches, nextCursor: hasMore && last ? `${last.cursorStart}~${last.id}` : null };
 }

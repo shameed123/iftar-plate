@@ -78,6 +78,8 @@ const searchInput = z.object({
   city: z.string().max(100).default(''),
   zip: z.string().regex(/^\d{5}$/).optional(),
   date: z.iso.date().optional(),
+  paged: z.literal('1').optional(),
+  cursor: z.string().max(80).transform((value) => value.split('~')).pipe(z.tuple([z.iso.datetime(), z.uuid()])).optional(),
 });
 const registrationInput = z.object({
   name: z.string().trim().min(1, 'Enter your name.').max(100),
@@ -146,7 +148,8 @@ app.get('/api/neighborhoods', async (c) => {
 });
 
 app.get('/api/listings', async (c) => {
-  return c.json(await searchListings(searchInput.parse(c.req.query())));
+  const { paged, cursor, ...filters } = searchInput.parse(c.req.query());
+  return c.json(await searchListings(filters, paged || cursor ? { after: cursor } : undefined));
 });
 
 app.get('/api/listings/:id', async (c) => {
