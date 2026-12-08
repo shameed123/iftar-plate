@@ -81,7 +81,7 @@ export default function PlateDetails() {
     <View style={s.detailGroup}>
       <DetailRow icon="location-outline" title={pickupArea(plate)} detail="Approximate pickup area" />
       <DetailRow icon="calendar-outline" title={pickupDay(plate)} detail={pickupTime(plate)} />
-      <DetailRow icon="bag-handle-outline" title={methodLabel[plate.method]} detail={plate.method === 'door' ? 'Pick up by the door during the posted window.' : 'Knock during the posted pickup window.'} />
+      <DetailRow icon="bag-handle-outline" title={methodLabel[plate.method]} detail="Come during the posted pickup window." />
       <DetailRow icon="leaf-outline" title="Allergen information" detail={allergenSummary(plate)}
         warning="The host shares what they know. Cross-contact is possible. Consume at your own risk." />
       <DetailRow icon="return-up-back-outline" title={plate.returnMethod ? 'Pot return required' : 'No pot return required'}

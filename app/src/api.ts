@@ -80,7 +80,7 @@ export interface ActivityData {
   listings: (Listing & { reservations: { id: string; recipient: string; quantity: number; status: Status }[] })[];
 }
 
-export const methodLabel = { door: 'Leave at the door', knock: 'Knock at the door' };
+export const methodLabel = { door: 'Pick up at the door', knock: 'Ring the bell' };
 export const returnLabel = { door: 'Drop off at the front door', knock: 'Knock at the door' };
 
 export function pickupArea(listing: Listing) {

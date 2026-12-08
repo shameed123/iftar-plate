@@ -50,7 +50,7 @@ try {
       })));
       await tx.insert(pickupDetails).values(featured.map((plate, index) => ({
         listingId: plate.id, address: `${100 + index} Example Lane, Chicago, IL (fictional demo address)`,
-        notes: plate.method === 'door' ? 'Your labeled bag will be by the front door.' : 'Please knock at the front door.',
+        notes: plate.method === 'door' ? 'Your labeled bag will be by the front door.' : 'Please ring the bell at the front door.',
         returnNotes: index === 1 ? 'Please return the empty pot the next day.' : '',
       })));
     });

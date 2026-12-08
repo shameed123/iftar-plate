@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </View>
           <Type><Type variant="label">Find a meal. </Type>Browse free homemade iftar plates by meal or neighborhood.</Type>
           <Type><Type variant="label">Reserve your plates. </Type>Choose how many you need. Your pickup details appear once you reserve.</Type>
-          <Type><Type variant="label">Share an extra plate. </Type>Set the pickup time and tell guests to knock or look by the door.</Type>
+          <Type><Type variant="label">Share an extra plate. </Type>Set the pickup time and tell guests whether to ring the bell.</Type>
           <Button label="Browse plates" onPress={() => { setInfo(false); router.replace('/'); }} />
         </View>
       </View>
