@@ -93,7 +93,7 @@ export function allergenSummary(listing: Listing) {
   return [...listing.allergenSelections, listing.allergens].filter(Boolean).join(' · ') || 'The host reported no known allergens.';
 }
 
-export function pickupTime(listing: Listing) {
+export function pickupTime(listing: Pick<Listing, 'startsAt' | 'endsAt' | 'timeZone'>) {
   const format = new Intl.DateTimeFormat('en-US', { timeZone: listing.timeZone, hour: 'numeric', minute: '2-digit' });
   const start = format.format(new Date(listing.startsAt));
   const end = format.format(new Date(listing.endsAt));
@@ -101,7 +101,7 @@ export function pickupTime(listing: Listing) {
   return `${begins}–${end}`;
 }
 
-export function pickupDay(listing: Listing) {
+export function pickupDay(listing: Pick<Listing, 'startsAt' | 'timeZone'>) {
   return new Intl.DateTimeFormat('en-US', { timeZone: listing.timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(listing.startsAt));
 }
 

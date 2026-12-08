@@ -99,7 +99,14 @@ app.post('/api/register', async (c) => {
 app.get('/api/profile', async (c) => {
   const actor = await requireActor(c);
   c.header('Cache-Control', 'private, no-store');
-  return c.json(await findProfile(actor.id));
+  const profile = await findProfile(actor.id);
+  if (!profile || c.req.query('include') !== 'lastPickup') return c.json(profile);
+
+  const [lastPickup] = await db.select({
+    startsAt: listings.startsAt, endsAt: listings.endsAt, timeZone: listings.timeZone,
+  }).from(listings).where(eq(listings.ownerId, actor.id))
+    .orderBy(desc(listings.createdAt), desc(listings.id)).limit(1);
+  return c.json({ ...profile, lastPickup: lastPickup ?? null });
 });
 
 app.put('/api/profile/address', async (c) => {

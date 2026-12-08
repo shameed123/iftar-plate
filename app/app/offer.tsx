@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type PressableInstance } from 'react-native';
+import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, pickupDay, pickupTime, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
 import { DateTimeField } from '../src/components/date-time-field';
 import { Button, Field, Icon, Loading, Note, Segments, Type } from '../src/components/ui';
@@ -10,18 +10,41 @@ import { c, common, font } from '../src/theme';
 
 const methods = ['door', 'knock'] as const;
 
+type PickupWindow = Pick<DetailedListing, 'startsAt' | 'endsAt' | 'timeZone'>;
+type OfferProfile = AddressProfile & { lastPickup?: PickupWindow | null };
+
 function localTime(value: Date, timeZone?: string) {
   return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(value);
 }
 
-function defaultPickupDay(now: Date, timeZone?: string) {
+function pickupClockTimes({ startsAt, endsAt, timeZone }: PickupWindow) {
+  return { start: localTime(new Date(startsAt), timeZone), end: localTime(new Date(endsAt), timeZone) };
+}
+
+function defaultPickupDay(now: Date, end: string, timeZone?: string) {
   const day = localDay(now, timeZone);
-  if (localTime(now, timeZone) < '21:00') return day;
+  if (localTime(now, timeZone) < end) return day;
 
   // Advance the pickup area's calendar date independently of its UTC offset.
   const nextDay = new Date(`${day}T00:00:00Z`);
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   return nextDay.toISOString().slice(0, 10);
+}
+
+function pickupTimeSummary(day: string, start: string, end: string) {
+  // Format the pickup area's local values without shifting them to the device's time zone.
+  const startsAt = `${day}T${start}:00.000Z`;
+  const endsAt = `${day}T${end}:00.000Z`;
+  const invalid = [startsAt, endsAt].some((value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) || date.toISOString() !== value;
+  });
+  if (invalid) {
+    return 'Set pickup date and time';
+  }
+
+  const pickup = { startsAt, endsAt, timeZone: 'UTC' };
+  return `${pickupDay(pickup)} · ${pickupTime(pickup)}`;
 }
 
 const initial = {
@@ -38,6 +61,26 @@ function MethodOptions({ value, onChange, labels }: { value: PickupMethod; onCha
   </Pressable>)}</>;
 }
 
+function PickupSummary({ label, value, expanded, onPress, children, ref }: {
+  label: string; value: string; expanded: boolean; onPress: () => void; children: ReactNode; ref?: Ref<PressableInstance>;
+}) {
+  const fieldsId = useId();
+  return <View style={s.pickupSummary}>
+    <Pressable ref={ref} accessibilityRole="button" aria-expanded={expanded} accessibilityState={{ expanded }}
+      {...(Platform.OS === 'web' ? { 'aria-controls': fieldsId } : undefined)}
+      accessibilityLabel={`${label}, ${value}`} onPress={onPress} style={[s.summaryButton, expanded && s.expandedSummaryButton]}>
+      <View style={s.flex}>
+        <Type variant="label">{label}</Type>
+        <Text numberOfLines={1} style={s.summaryValue}>{value}</Text>
+      </View>
+      <Icon name={expanded ? 'chevron-up' : 'chevron-down'} color={c.rust} size={18} />
+    </Pressable>
+    <View nativeID={fieldsId} style={expanded ? s.pickupDetails : s.hidden}>
+      {children}
+    </View>
+  </View>;
+}
+
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
@@ -49,6 +92,9 @@ export default function OfferScreen() {
   const [reloadEdit, setReloadEdit] = useState(false);
   const [form, setForm] = useState(initial);
   const [changingAddress, setChangingAddress] = useState(false);
+  const [changingPickupTime, setChangingPickupTime] = useState(false);
+  const [changingPickupMethod, setChangingPickupMethod] = useState(false);
+  const pickupMethodButton = useRef<PressableInstance>(null);
   const [profile, setProfile] = useState<AddressProfile | null>(null);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -61,8 +107,10 @@ export default function OfferScreen() {
     const abort = new AbortController();
     setLoading(true); setLoadError(''); setError(''); setReloadEdit(false);
     setChangingAddress(false);
+    setChangingPickupTime(false);
+    setChangingPickupMethod(false);
     void Promise.all([
-      request<AddressProfile | null>('/profile', { signal: abort.signal }),
+      request<OfferProfile | null>(id ? '/profile' : '/profile?include=lastPickup', { signal: abort.signal }),
       id ? request<DetailedListing>(`/listings/${id}`, { signal: abort.signal }) : Promise.resolve(null),
     ]).then(([saved, plate]) => {
       if (abort.signal.aborted) return;
@@ -77,14 +125,16 @@ export default function OfferScreen() {
           allergenSelections: plate.allergenSelections,
           quantity: String(plate.quantity), limit: plate.limit ? String(plate.limit) : '',
           day: localDay(new Date(plate.startsAt), plate.timeZone),
-          start: localTime(new Date(plate.startsAt), plate.timeZone), end: localTime(new Date(plate.endsAt), plate.timeZone),
+          ...pickupClockTimes(plate),
           address: plate.privatePickup.structuredAddress ?? saved?.address ?? emptyAddress, method: plate.method,
           notes: plate.privatePickup.notes, returnRequired: Boolean(plate.returnMethod),
           returnMethod: plate.returnMethod ?? 'door', returnNotes: plate.privatePickup.returnNotes,
         });
       } else {
         setEditing(undefined);
-        setForm({ ...initial, day: defaultPickupDay(new Date(), saved?.timeZone), address: saved?.address ?? emptyAddress });
+        const times = saved?.lastPickup ? pickupClockTimes(saved.lastPickup) : initial;
+        const { start, end } = times.start < times.end ? times : initial;
+        setForm({ ...initial, start, end, day: defaultPickupDay(new Date(), end, saved?.timeZone), address: saved?.address ?? emptyAddress });
       }
     }).catch((err) => { if (!abort.signal.aborted) setLoadError(showError(err)); })
       .finally(() => {
@@ -140,7 +190,10 @@ export default function OfferScreen() {
       router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : 'new' } });
     } catch (err) {
       setError(showError(err));
-      if (id && err instanceof ApiError && err.status === 409) setReloadEdit(true);
+      if (err instanceof ApiError) {
+        if (id && err.status === 409) setReloadEdit(true);
+        if (err.field === 'pickupStart' || err.field === 'pickupEnd') setChangingPickupTime(true);
+      }
     } finally {
       setBusy(false);
     }
@@ -149,8 +202,23 @@ export default function OfferScreen() {
   if (session.isPending || (actor && (loading || loadedTarget !== target))) return <Loading />;
   const requiresAddress = Boolean(actor && !profile && !availabilityOnly && !loadError);
   const canEdit = actor && !loadError && !requiresAddress;
-  const showAddressFields = Boolean(id) || changingAddress;
   const { street, unit, city, state, zip } = form.address;
+  const pickupAddress = [street, unit, city, [state, zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const addressFields = <AddressFields address={form.address}
+    onChange={(update) => setForm((current) => ({ ...current, address: update(current.address) }))} />;
+  const timeFields = <>
+    <DateTimeField label="Pickup date" mode="date" value={form.day} onChange={(v) => change('day', v)} />
+    <View style={s.times}>
+      <View style={s.timeField}><DateTimeField label="Start time" mode="time" value={form.start} onChange={(v) => change('start', v)} /></View>
+      <View style={s.timeField}><DateTimeField label="End time" mode="time" value={form.end} onChange={(v) => change('end', v)} /></View>
+    </View>
+    <Type variant="small">Enter times in the pickup address’s local time.</Type>
+  </>;
+  const methodOptions = <MethodOptions value={form.method} onChange={(value) => {
+    change('method', value);
+    setChangingPickupMethod(false);
+    if (Platform.OS === 'web') pickupMethodButton.current?.focus();
+  }} labels={methodLabel} />;
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
       <View>
@@ -166,7 +234,7 @@ export default function OfferScreen() {
         {availabilityOnly ? <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note> : <>
           <Type variant="sub" style={s.section}>Meal</Type>
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
-          <Field label="What’s included?" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
+          <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
         </>}
         <View style={s.row}>
           <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
@@ -176,23 +244,29 @@ export default function OfferScreen() {
         </View>
         {availabilityOnly ? null : <>
           <Type variant="sub" style={s.section}>Pickup</Type>
-          <View style={common.spread}>
-            <Type variant="label">Pickup address</Type>
-            {showAddressFields ? null : <Button label="Change address" tone="outline" onPress={() => setChangingAddress(true)} />}
-          </View>
-          {showAddressFields ? (
-            <AddressFields address={form.address} onChange={(update) => setForm((current) => ({ ...current, address: update(current.address) }))} />
-          ) : (
-            <Text numberOfLines={1} style={s.addressLine}>{[street, unit, city, `${state} ${zip}`].filter(Boolean).join(', ')}</Text>
+          {id ? <><Type variant="label">Pickup address</Type>{addressFields}</> : (
+            <PickupSummary label="Pickup address" value={pickupAddress} expanded={changingAddress} onPress={() => {
+              if (changingAddress) Keyboard.dismiss();
+              setChangingAddress(!changingAddress);
+            }}>
+              {addressFields}
+            </PickupSummary>
           )}
-          <DateTimeField label="Pickup date" mode="date" value={form.day} onChange={(v) => change('day', v)} />
-          <View style={s.times}>
-            <View style={s.timeField}><DateTimeField label="Start time" mode="time" value={form.start} onChange={(v) => change('start', v)} /></View>
-            <View style={s.timeField}><DateTimeField label="End time" mode="time" value={form.end} onChange={(v) => change('end', v)} /></View>
-          </View>
-          <Type variant="small">Enter times in the pickup address’s local time.</Type>
-          <Type variant="label">Pickup method</Type>
-          <MethodOptions value={form.method} onChange={(value) => change('method', value)} labels={methodLabel} />
+          {id ? timeFields : (
+            <PickupSummary label="Pickup time" value={pickupTimeSummary(form.day, form.start, form.end)} expanded={changingPickupTime}
+              onPress={() => {
+                if (changingPickupTime) Keyboard.dismiss();
+                setChangingPickupTime(!changingPickupTime);
+              }}>
+              {changingPickupTime ? timeFields : null}
+            </PickupSummary>
+          )}
+          {id ? <><Type variant="label">Pickup method</Type>{methodOptions}</> : (
+            <PickupSummary ref={pickupMethodButton} label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
+              onPress={() => setChangingPickupMethod((expanded) => !expanded)}>
+              {changingPickupMethod ? methodOptions : null}
+            </PickupSummary>
+          )}
           <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
             hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
           <Type variant="sub" style={s.section}>Pot return</Type>
@@ -236,7 +310,8 @@ export default function OfferScreen() {
 }
 
 const s = StyleSheet.create({
-  addressLine: { color: c.ink, fontFamily: font.body, fontSize: 15, lineHeight: 22 },
+  summaryValue: { color: c.ink, fontFamily: font.body, fontSize: 15, lineHeight: 22 },
+  hidden: { display: 'none' },
   section: { backgroundColor: '#F5E5CF', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 5 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1 },
@@ -246,5 +321,12 @@ const s = StyleSheet.create({
   chip: { minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: c.line, backgroundColor: c.surface, borderWidth: 1 },
   selectedChip: { backgroundColor: c.rust, borderColor: c.rust },
   radio: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10, borderWidth: 1, borderColor: c.line },
+  pickupSummary: { backgroundColor: c.surface, borderRadius: 11, borderWidth: 1, borderColor: c.line },
+  summaryButton: { ...common.row, gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  expandedSummaryButton: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  pickupDetails: {
+    gap: 12, padding: 10, backgroundColor: c.paper, borderTopWidth: 1, borderTopColor: c.line,
+    borderBottomLeftRadius: 10, borderBottomRightRadius: 10,
+  },
   checked: { borderColor: c.rust, backgroundColor: c.surface },
 });

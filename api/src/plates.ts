@@ -40,7 +40,7 @@ export const availabilityInput = stockInput.strict().refine(limitFitsStock, limi
 
 export const plateInput = stockInput.extend({
   title: z.string().trim().min(3, 'Enter a meal name with at least three characters.').max(100, 'Use 100 characters or fewer.'),
-  description: z.string().trim().min(3, 'Describe what is included in the meal.').max(600, 'Use 600 characters or fewer.'),
+  description: z.string().trim().max(600, 'Use 600 characters or fewer.').default(''),
   allergens: z.string().trim().max(180).default(''),
   allergenStatus: z.enum(['known', 'unknown']).default('unknown'),
   allergenSelections: z.array(z.enum(allergens)).max(allergens.length).default([]),

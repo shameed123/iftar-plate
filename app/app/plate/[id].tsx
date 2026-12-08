@@ -78,7 +78,10 @@ export default function PlateDetails() {
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
     {plate.photo ? <PlatePhoto photo={plate.photo} surface={c.paper} style={s.photo} /> : null}
-    <View><Type variant="title">{formatMealTitle(plate.title)}</Type><Type>{plate.description}</Type></View>
+    <View>
+      <Type variant="title">{formatMealTitle(plate.title)}</Type>
+      {plate.description ? <Type>{plate.description}</Type> : null}
+    </View>
     {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity} /> : null}
     <View style={s.detailGroup}>
       <DetailRow icon="location-outline" title={pickupArea(plate)} detail="Approximate pickup area" />
