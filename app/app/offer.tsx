@@ -1,11 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
 import { Button, Field, Icon, Loading, Note, Segments, Type } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
-import { c, common } from '../src/theme';
+import { c, common, font } from '../src/theme';
 
 const methods = ['door', 'knock'] as const;
 
@@ -37,6 +37,7 @@ export default function OfferScreen() {
   const [editing, setEditing] = useState<DetailedListing['editing']>();
   const [reloadEdit, setReloadEdit] = useState(false);
   const [form, setForm] = useState(() => ({ ...initial, day: localDay() }));
+  const [changingAddress, setChangingAddress] = useState(false);
   const [profile, setProfile] = useState<AddressProfile | null>(null);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -48,6 +49,7 @@ export default function OfferScreen() {
     if (!actor) return;
     const abort = new AbortController();
     setLoading(true); setLoadError(''); setError(''); setReloadEdit(false);
+    setChangingAddress(false);
     void Promise.all([
       request<AddressProfile | null>('/profile', { signal: abort.signal }),
       id ? request<DetailedListing>(`/listings/${id}`, { signal: abort.signal }) : Promise.resolve(null),
@@ -136,6 +138,8 @@ export default function OfferScreen() {
   if (session.isPending || (actor && (loading || loadedTarget !== target))) return <Loading />;
   const requiresAddress = Boolean(actor && !profile && !availabilityOnly && !loadError);
   const canEdit = actor && !loadError && !requiresAddress;
+  const showAddressFields = Boolean(id) || changingAddress;
+  const { street, unit, city, state, zip } = form.address;
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
       <View>
@@ -161,8 +165,15 @@ export default function OfferScreen() {
         </View>
         {availabilityOnly ? null : <>
           <Type variant="sub" style={s.section}>Pickup</Type>
-          <Type variant="label">Pickup address</Type>
-          <AddressFields address={form.address} onChange={(update) => setForm((current) => ({ ...current, address: update(current.address) }))} />
+          <View style={common.spread}>
+            <Type variant="label">Pickup address</Type>
+            {showAddressFields ? null : <Button label="Change address" tone="outline" onPress={() => setChangingAddress(true)} />}
+          </View>
+          {showAddressFields ? (
+            <AddressFields address={form.address} onChange={(update) => setForm((current) => ({ ...current, address: update(current.address) }))} />
+          ) : (
+            <Text numberOfLines={1} style={s.addressLine}>{[street, unit, city, `${state} ${zip}`].filter(Boolean).join(', ')}</Text>
+          )}
           <Field label="Pickup date" placeholder="YYYY-MM-DD" value={form.day} onChangeText={(v) => change('day', v)} />
           <View style={s.row}>
             <View style={s.flex}><Field label="Starts (24-hour)" placeholder="17:45" value={form.start} onChangeText={(v) => change('start', v)} /></View>
@@ -214,6 +225,7 @@ export default function OfferScreen() {
 }
 
 const s = StyleSheet.create({
+  addressLine: { color: c.ink, fontFamily: font.body, fontSize: 15, lineHeight: 22 },
   section: { backgroundColor: '#F5E5CF', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 5 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1 },
