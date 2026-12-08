@@ -8,13 +8,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './street-map.css';
 
 export type PickupArea = MapCenter & { zip: string; count: number };
-type Bounds = [[number, number], [number, number]];
+export type MapBounds = [[west: number, south: number], [east: number, north: number]];
 
 const tileOrigin = 'https://tiles.openfreemap.org';
-const usBounds: Bounds = [[-125, 25], [-66, 49]];
+const usBounds: MapBounds = [[-125, 25], [-66, 49]];
 
-function resultBounds(areas: PickupArea[], position?: MapCenter): Bounds {
-  const centers = position ? [position, ...areas] : areas;
+function resultBounds(fitCenters: MapCenter[], position?: MapCenter): MapBounds {
+  const centers = position ? [position, ...fitCenters] : fitCenters;
   if (!centers.length) return usBounds;
   let west = Infinity;
   let east = -Infinity;
@@ -30,7 +30,7 @@ function resultBounds(areas: PickupArea[], position?: MapCenter): Bounds {
   return [[west, south], [east, north]];
 }
 
-function fitResults(map: MapLibreMap, bounds: Bounds, longitude?: number, latitude?: number) {
+function fitResults(map: MapLibreMap, bounds: MapBounds, longitude?: number, latitude?: number) {
   if (longitude !== undefined && latitude !== undefined) {
     map.jumpTo({ center: [longitude, latitude], zoom: 11.5 });
   } else {
@@ -38,13 +38,15 @@ function fitResults(map: MapLibreMap, bounds: Bounds, longitude?: number, latitu
   }
 }
 
-export default function StreetMap({ areas, position, zipCenter, selected, onSelect, embedded, mapURL }: {
+export default function StreetMap({ areas, fitCenters, position, zipCenter, selected, onSelect, onBoundsChange, embedded, mapURL }: {
   dom?: DOMProps;
   areas: PickupArea[];
+  fitCenters: MapCenter[];
   position?: MapCenter;
   zipCenter?: MapCenter;
   selected: string;
   onSelect: (zip: string) => Promise<void>;
+  onBoundsChange: (bounds: MapBounds) => Promise<void>;
   embedded: boolean;
   mapURL: string;
 }) {
@@ -53,8 +55,8 @@ export default function StreetMap({ areas, position, zipCenter, selected, onSele
   const [engine, setEngine] = useState<{ map: MapLibreMap; Marker: typeof MapLibreMarker }>();
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [retry, setRetry] = useState(0);
-  const [[west, south], [east, north]] = resultBounds(areas, position);
-  const center = zipCenter ?? (areas.length === 0 ? position : undefined);
+  const [[west, south], [east, north]] = resultBounds(fitCenters, position);
+  const center = zipCenter ?? (fitCenters.length === 0 ? position : undefined);
   const centerLongitude = center?.longitude;
   const centerLatitude = center?.latitude;
   const latitude = position?.latitude;
@@ -101,6 +103,15 @@ export default function StreetMap({ areas, position, zipCenter, selected, onSele
     if (!engine) return;
     fitResults(engine.map, [[west, south], [east, north]], centerLongitude, centerLatitude);
   }, [engine, east, north, south, west, centerLongitude, centerLatitude]);
+
+  useEffect(() => {
+    if (!engine || status !== 'ready') return;
+    const { map } = engine;
+    const reportBounds = () => { void onBoundsChange(map.getBounds().toArray()); };
+    reportBounds();
+    map.on('moveend', reportBounds);
+    return () => { map.off('moveend', reportBounds); };
+  }, [engine, status, onBoundsChange]);
 
   useEffect(() => {
     if (!engine) return;

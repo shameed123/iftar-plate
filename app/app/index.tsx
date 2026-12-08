@@ -6,6 +6,7 @@ import { CrescentScene } from '../src/components/decor';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
 import { ZipAreaMap } from '../src/components/neighborhood-map';
+import type { MapBounds } from '../src/components/street-map';
 import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { c, common, font, glass } from '../src/theme';
 import { distanceInMiles, useBrowseLocation } from '../src/location';
@@ -16,7 +17,14 @@ const zipPattern = /^\d{5}$/;
 const emptyListings: AvailableListing[] = [];
 
 type ListingPage = { listings: AvailableListing[]; nextCursor: string | null };
-type BrowseResult = Partial<ListingPage> & { search: string; error?: string; loadingMore?: boolean; loadMoreError?: string };
+type BrowseResult = Partial<ListingPage> & {
+  search: string;
+  mapSearch?: string;
+  mapListings?: AvailableListing[];
+  error?: string;
+  loadingMore?: boolean;
+  loadMoreError?: string;
+};
 
 function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, ...props }: Pick<TextInputProps, 'placeholder' | 'returnKeyType' | 'onSubmitEditing'> & {
   label: string;
@@ -48,6 +56,7 @@ export default function BrowseScreen() {
   const [filterError, setFilterError] = useState('');
   const [zipInput, setZipInput] = useState('');
   const [pinned, setPinned] = useState('');
+  const [mapBounds, setMapBounds] = useState<MapBounds>();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [result, setResult] = useState<BrowseResult>();
   const moreRequest = useRef<AbortController | null>(null);
@@ -62,12 +71,13 @@ export default function BrowseScreen() {
   const paged = display === 'list' && !place && !nearbyPosition;
   const params = new URLSearchParams();
   if (meal) params.set('meal', meal);
-  if (city) params.set('city', city);
   if (day) params.set('date', day);
+  const mapSearch = display === 'map' && place ? params.toString() : undefined;
+  if (city) params.set('city', city);
   if (activeZip) params.set('zip', activeZip);
   if (paged) params.set('paged', '1');
   const search = params.toString();
-  const matchingResult = result?.search === search ? result : undefined;
+  const matchingResult = result?.search === search && result.mapSearch === mapSearch ? result : undefined;
   const plates = matchingResult?.listings ?? emptyListings;
   const error = matchingResult?.error;
   const loading = !matchingResult || locatingNearby;
@@ -81,12 +91,14 @@ export default function BrowseScreen() {
     const timer = setTimeout(async () => {
       try {
         const path = `/listings?${search}`;
-        const page = paged
-          ? await request<ListingPage>(path, { signal })
-          : { listings: await request<AvailableListing[]>(path, { signal }) };
-        if (!signal.aborted) setResult({ search, ...page });
+        const [page, mapListings] = await Promise.all([
+          paged ? request<ListingPage>(path, { signal })
+            : request<AvailableListing[]>(path, { signal }).then((listings) => ({ listings })),
+          mapSearch === undefined ? undefined : request<AvailableListing[]>(`/listings?${mapSearch}`, { signal }),
+        ]);
+        if (!signal.aborted) setResult({ search, mapSearch, mapListings, ...page });
       } catch (error) {
-        if (!signal.aborted) setResult({ search, error: showError(error) });
+        if (!signal.aborted) setResult({ search, mapSearch, error: showError(error) });
       }
     }, meal || city ? 180 : 0);
     return () => {
@@ -95,7 +107,7 @@ export default function BrowseScreen() {
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [search, meal, city, paged, refresh]));
+  }, [search, mapSearch, meal, city, paged, refresh]));
 
   async function loadMore() {
     if (!matchingResult?.listings || !matchingResult.nextCursor || moreRequest.current) return;
@@ -138,7 +150,24 @@ export default function BrowseScreen() {
       .sort((a, b) => a.distance - b.distance)
       .map(({ plate }) => plate);
   }, [plates, nearbyPosition]);
-  const filtered = display === 'map' && pinned ? ordered.filter((plate) => plate.pickupZip === pinned) : ordered;
+  const mapListings = matchingResult?.mapListings ?? plates;
+  const visibleBounds = display === 'map' && (!place || mapZipCenter || plates.some(({ mapCenter }) => mapCenter))
+    ? mapBounds : undefined;
+  const visibleListings = useMemo(() => {
+    if (!visibleBounds) return ordered;
+    const [[west, south], [east, north]] = visibleBounds;
+    return mapListings.filter(({ mapCenter }) => {
+      if (!mapCenter) return false;
+      const { latitude, longitude } = mapCenter;
+      const visibleLongitude = longitude + 360 * Math.ceil((west - longitude) / 360);
+      return visibleLongitude <= east && latitude >= south && latitude <= north;
+    });
+  }, [mapListings, ordered, visibleBounds]);
+  const updateMapBounds = useCallback((bounds: MapBounds) => {
+    setMapBounds(bounds);
+    setPinned('');
+  }, []);
+  const filtered = display === 'map' && pinned ? visibleListings.filter((plate) => plate.pickupZip === pinned) : visibleListings;
   const reset = () => { setMealQuery(''); setLocationQuery(''); setDay(''); setPinned(''); };
 
   function changeLocation(value: string) {
@@ -171,9 +200,14 @@ export default function BrowseScreen() {
           onPress={() => { setDateInput(day); setZipInput(activeZip); setFilterError(''); setFiltersOpen(true); }} />
       </View>
     </View>
-    <Segments options={[...displayOptions]} value={display} onChange={setDisplay} />
+    <Segments options={[...displayOptions]} value={display} onChange={(value) => {
+      if (value === display) return;
+      setMapBounds(undefined);
+      setPinned('');
+      setDisplay(value);
+    }} />
     {nearbyPosition ? <View style={common.spread}>
-      <IconLabel icon="navigate-outline" variant="small">Within about {nearbyMiles} miles</IconLabel>
+      <IconLabel icon="navigate-outline" variant="small">{display === 'map' ? 'Using your location' : `Within about ${nearbyMiles} miles`}</IconLabel>
       <Pressable accessibilityRole="button" onPress={() => { clearLocation(); setPinned(''); }}>
         <Type variant="label" style={s.reset}>Show all locations</Type>
       </Pressable>
@@ -184,7 +218,9 @@ export default function BrowseScreen() {
     </View>}
     {locationMessage && !place ? <Note>{locationMessage}</Note> : null}
     {day || place ? <View style={common.spread}>
-      <IconLabel icon={place ? 'location-outline' : 'calendar-outline'} variant="small">{[activeZip ? `ZIP ${activeZip}` : city, day].filter(Boolean).join(' · ')}</IconLabel>
+      <IconLabel icon={place ? 'location-outline' : 'calendar-outline'} variant="small">{[
+        display === 'map' && place ? 'Map starting point' : '', activeZip ? `ZIP ${activeZip}` : city, day,
+      ].filter(Boolean).join(' · ')}</IconLabel>
       <Pressable accessibilityRole="button" onPress={reset}><IconLabel icon="refresh-outline" textStyle={s.reset}>Reset filters</IconLabel></Pressable>
     </View> : null}
     {error ? <View style={{ gap: 8 }}><Note error>{error}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => {
@@ -192,18 +228,21 @@ export default function BrowseScreen() {
       setRefresh((value) => value + 1);
     }} /></View> : null}
     {!error && !locatingNearby && display === 'map' ? <>
-      <ZipAreaMap listings={ordered} position={nearbyPosition} zipCenter={mapZipCenter} selected={pinned} onSelect={setPinned} />
+      <ZipAreaMap listings={visibleListings} fitListings={ordered} position={nearbyPosition} zipCenter={mapZipCenter}
+        selected={pinned} onSelect={setPinned} onBoundsChange={updateMapBounds} />
       {mapZipLookup && !mapZipCenter && !loading ? <Note>Map location unavailable for ZIP {mapZip}.</Note> : null}
     </> : null}
     {loading ? <Loading /> : null}
     {!loading && !error ? <>
       <IconLabel icon={display === 'map' && pinned ? 'location-outline' : 'restaurant-outline'} textStyle={s.heading}>
-        {display === 'map' && pinned ? `ZIP ${pinned}` : meal || day || place || nearbyPosition ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}
+        {display === 'map' && pinned ? `ZIP ${pinned}` : visibleBounds ? 'PLATES IN THIS AREA'
+          : meal || day || place || nearbyPosition ? 'MATCHING PLATES' : 'AVAILABLE PLATES'}
       </IconLabel>
       {filtered.length ? filtered.map((item) => <PlateCard key={item.id} item={item} />) : <View style={s.empty}>
         <Icon name="restaurant-outline" size={29} color={c.gold} />
-        <Type variant="sub">{nearbyPosition ? 'No nearby plates found' : 'No plates found'}</Type>
-        <Type variant="small">{nearbyPosition ? 'Try another city or ZIP.' : 'Try another search or check again later.'}</Type>
+        <Type variant="sub">{visibleBounds ? 'No plates in this map area' : nearbyPosition ? 'No nearby plates found' : 'No plates found'}</Type>
+        <Type variant="small">{visibleBounds ? 'Move the map or zoom out to see more areas.'
+          : nearbyPosition ? 'Try another city or ZIP.' : 'Try another search or check again later.'}</Type>
         {meal || day || place || pinned ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
       </View>}
       {matchingResult?.loadMoreError ? <Note error>{matchingResult.loadMoreError}</Note> : null}
