@@ -64,6 +64,7 @@ export interface Listing {
   timeZone: string;
   method: PickupMethod;
   quantity: number;
+  peopleServedPerPlate: number;
   limit: number | null;
   photo: Photo | null;
   canceledAt: string | null;
@@ -116,6 +117,7 @@ const fieldLabels: Record<string, string> = {
   'address.city': 'City', 'address.state': 'State', 'address.zip': 'ZIP code',
   pickupStart: 'Pickup start', pickupEnd: 'Pickup end', method: 'Pickup method', notes: 'Pickup instructions',
   returnMethod: 'Pot return method', returnNotes: 'Pot return instructions', quantity: 'Total plates', limit: 'Limit per person',
+  peopleServedPerPlate: 'People served per plate',
 };
 
 export function showError(error: unknown) {

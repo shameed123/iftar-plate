@@ -22,6 +22,7 @@ export const listingSelection = {
   timeZone: listings.timeZone,
   method: listings.method,
   quantity: listings.quantity,
+  peopleServedPerPlate: listings.peopleServedPerPlate,
   limit: listings.limit,
   photo: listings.photo,
   canceledAt: listings.canceledAt,
@@ -39,6 +40,7 @@ const limitMessage = 'The per-person limit must be no higher than the total plat
 export const availabilityInput = stockInput.strict().refine(limitFitsStock, limitMessage);
 
 export const plateInput = stockInput.extend({
+  peopleServedPerPlate: z.number('Enter a number.').int('Enter a whole number.').min(1, 'Enter at least one person.').max(2147483647, 'Enter a smaller number.').optional(),
   title: z.string().trim().min(3, 'Enter a meal name with at least three characters.').max(100, 'Use 100 characters or fewer.'),
   description: z.string().trim().max(600, 'Use 600 characters or fewer.').default(''),
   allergens: z.string().trim().max(180).default(''),

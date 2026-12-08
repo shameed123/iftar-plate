@@ -50,7 +50,7 @@ function pickupTimeSummary(day: string, start: string, end: string) {
 
 const initial = {
   title: '', description: '', allergens: '', allergenStatus: 'unknown' as 'known' | 'unknown', allergenSelections: [] as string[],
-  quantity: '4', limit: '', day: '', start: '17:45', end: '18:30', address: emptyAddress,
+  quantity: '4', peopleServedPerPlate: '1', limit: '', day: '', start: '17:45', end: '18:30', address: emptyAddress,
   method: 'door' as PickupMethod, notes: '', returnRequired: false, returnMethod: 'door' as PickupMethod, returnNotes: '',
 };
 
@@ -132,7 +132,8 @@ export default function OfferScreen() {
           title: plate.title, description: plate.description,
           allergens: plate.allergens, allergenStatus: plate.allergenStatus ?? (plate.allergens ? 'known' : 'unknown'),
           allergenSelections: plate.allergenSelections,
-          quantity: String(plate.quantity), limit: plate.limit ? String(plate.limit) : '',
+          quantity: String(plate.quantity), peopleServedPerPlate: String(plate.peopleServedPerPlate ?? 1),
+          limit: plate.limit ? String(plate.limit) : '',
           day: localDay(new Date(plate.startsAt), plate.timeZone),
           ...pickupClockTimes(plate),
           address: plate.privatePickup.structuredAddress ?? saved?.address ?? emptyAddress, method: plate.method,
@@ -186,14 +187,22 @@ export default function OfferScreen() {
     if (busy) return;
     setError(''); setReloadEdit(false); setBusy(true);
     try {
-      const { day, start, end, quantity, limit, returnRequired, returnMethod, ...values } = form;
+      const { day, start, end, quantity, peopleServedPerPlate, limit, returnRequired, returnMethod, ...values } = form;
       const stock = { quantity: Number(quantity), limit: limit ? Number(limit) : null };
       if (id && availabilityOnly) {
         await request(`/listings/${id}/availability`, { method: 'PUT', body: JSON.stringify(stock) });
       } else {
+        const servingCount = Number(peopleServedPerPlate);
+        if (!/^\d+$/.test(peopleServedPerPlate) || servingCount < 1 || servingCount > 2147483647) {
+          setError('People served per plate must be a positive whole number.');
+          return;
+        }
         await request(id ? `/listings/${id}` : '/listings', {
           method: id ? 'PUT' : 'POST',
-          body: JSON.stringify({ ...values, pickupStart: `${day}T${start}`, pickupEnd: `${day}T${end}`, ...stock, returnMethod: returnRequired ? returnMethod : null }),
+          body: JSON.stringify({
+            ...values, ...stock, peopleServedPerPlate: servingCount,
+            pickupStart: `${day}T${start}`, pickupEnd: `${day}T${end}`, returnMethod: returnRequired ? returnMethod : null,
+          }),
         });
       }
       router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : 'new' } });
@@ -255,6 +264,8 @@ export default function OfferScreen() {
         </> : <OfferSection icon="restaurant-outline" title="Meal">
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
           <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
+          <Field label="People served per plate" keyboardType="number-pad" maxLength={10}
+            value={form.peopleServedPerPlate} onChangeText={(v) => change('peopleServedPerPlate', v)} />
           {quantityFields}
         </OfferSection>}
         {availabilityOnly ? null : <>

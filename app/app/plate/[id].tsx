@@ -77,11 +77,13 @@ export default function PlateDetails() {
   if (loading && !plate) return <Loading />;
   if (!plate) return <View style={common.content}><Note error>{error || 'This meal is unavailable.'}</Note><Button icon="arrow-back-outline" label="Back to browse" onPress={() => router.replace('/')} /></View>;
 
+  const servingCount = plate.peopleServedPerPlate ?? 1;
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
     {plate.photo ? <PlatePhoto photo={plate.photo} surface={c.paper} style={s.photo} /> : null}
     <View>
       <Type variant="title">{formatMealTitle(plate.title)}</Type>
       {plate.description ? <Type>{plate.description}</Type> : null}
+      <Type variant="small">Serves {servingCount} {servingCount === 1 ? 'person' : 'people'} per plate</Type>
     </View>
     {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity} /> : null}
     <FrostedView style={s.detailGroup}>

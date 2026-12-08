@@ -1,0 +1,2 @@
+ALTER TABLE "listing" ADD COLUMN "people_served_per_plate" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "listing" ADD CONSTRAINT "listing_people_served_per_plate_positive" CHECK ("listing"."people_served_per_plate" > 0);
