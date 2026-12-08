@@ -11,7 +11,8 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-location", { "locationWhenInUsePermission": "Iftar Plate uses your location to show nearby meals and center the map." }]
+      ["expo-location", { "locationWhenInUsePermission": "Iftar Plate uses your location to show nearby meals and center the map." }],
+      "@react-native-community/datetimepicker"
     ],
     "ios": {
       "supportsTablet": true,

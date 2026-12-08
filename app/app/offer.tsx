@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
+import { DateTimeField } from '../src/components/date-time-field';
 import { Button, Field, Icon, Loading, Note, Segments, Type } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common, font } from '../src/theme';
@@ -174,10 +175,10 @@ export default function OfferScreen() {
           ) : (
             <Text numberOfLines={1} style={s.addressLine}>{[street, unit, city, `${state} ${zip}`].filter(Boolean).join(', ')}</Text>
           )}
-          <Field label="Pickup date" placeholder="YYYY-MM-DD" value={form.day} onChangeText={(v) => change('day', v)} />
-          <View style={s.row}>
-            <View style={s.flex}><Field label="Starts (24-hour)" placeholder="17:45" value={form.start} onChangeText={(v) => change('start', v)} /></View>
-            <View style={s.flex}><Field label="Ends (24-hour)" placeholder="18:30" value={form.end} onChangeText={(v) => change('end', v)} /></View>
+          <DateTimeField label="Pickup date" mode="date" value={form.day} onChange={(v) => change('day', v)} />
+          <View style={s.times}>
+            <View style={s.timeField}><DateTimeField label="Start time" mode="time" value={form.start} onChange={(v) => change('start', v)} /></View>
+            <View style={s.timeField}><DateTimeField label="End time" mode="time" value={form.end} onChange={(v) => change('end', v)} /></View>
           </View>
           <Type variant="small">Enter times in the pickup address’s local time.</Type>
           <Type variant="label">Pickup method</Type>
@@ -229,6 +230,8 @@ const s = StyleSheet.create({
   section: { backgroundColor: '#F5E5CF', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 5 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1 },
+  times: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  timeField: { flexGrow: 1, flexBasis: 155 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: c.line, backgroundColor: c.surface, borderWidth: 1 },
   selectedChip: { backgroundColor: c.rust, borderColor: c.rust },
