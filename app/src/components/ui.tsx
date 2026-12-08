@@ -137,6 +137,9 @@ const styles = StyleSheet.create({
   },
   segmentPressed: { boxShadow: 'inset 0 1px 3px #69544630' },
   segmentSelected: { backgroundColor: glass.selected.backgroundColor },
-  note: { ...glass.panel, flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 11, backgroundColor: glass.tint },
+  note: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12,
+    borderWidth: 1, borderColor: c.line, borderRadius: 11, backgroundColor: glass.tint,
+  },
   error: { backgroundColor: '#F8DFD6E6' },
 });

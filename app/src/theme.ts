@@ -54,10 +54,8 @@ export const glass = {
     boxShadow: 'inset 0 1px 0 #FFFDF8D9',
   },
   primary: {
-    ...glassEdge,
     backgroundColor: '#E9B58E',
     borderColor: `${c.gold}66`,
-    boxShadow: 'inset 0 1px 0 #FFFDF866, 0 2px 6px #69544622',
   },
   selected: {
     ...glassEdge,
