@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Iftar Plate",
+    "slug": "iftar-plate",
+    "scheme": "iftarplate",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#faf4ea",
+    "icon": "./assets/icon.png",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-location", { "locationWhenInUsePermission": "Iftar Plate uses your location to show nearby meals and center the map." }]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.iftarplate.app"
+    },
+    "android": {
+      "package": "com.iftarplate.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    }
+  }
+}

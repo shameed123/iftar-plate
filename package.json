@@ -1,0 +1,34 @@
+{
+  "name": "iftar-plate",
+  "private": true,
+  "workspaces": [
+    "app",
+    "api"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,EXPO \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev --workspace @iftar/api",
+    "dev:web": "npm run web --workspace @iftar/app",
+    "dev:app": "npm run start --workspace @iftar/app",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run typecheck && npm run build:api && npm run build:web",
+    "build:api": "npm run build --workspace @iftar/api",
+    "build:web": "npm run build:web --workspace @iftar/app",
+    "db:migrate": "npm run db:migrate --workspace @iftar/api",
+    "db:seed": "npm run db:seed --workspace @iftar/api",
+    "dev:demo": "concurrently -k -n API,EXPO \"npm run dev:demo --workspace @iftar/api\" \"npm run dev:web\"",
+    "db:seed:demo": "npm run db:seed:demo --workspace @iftar/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21"
+  }
+}

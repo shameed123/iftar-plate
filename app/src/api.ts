@@ -1,0 +1,124 @@
+import { expoClient } from '@better-auth/expo/client';
+import { createAuthClient } from 'better-auth/react';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+const currentOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
+const isLocalWeb = typeof window !== 'undefined' && window.location.port === '8081';
+export const apiURL = configuredUrl ?? (Platform.OS === 'web' && currentOrigin && !isLocalWeb
+  ? currentOrigin
+  : Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000');
+
+export const auth = createAuthClient({
+  baseURL: apiURL,
+  plugins: [expoClient({ scheme: 'iftarplate', storagePrefix: 'iftarplate', storage: SecureStore })],
+});
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public available?: number, public field?: string) { super(message); }
+}
+
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body) headers.set('Content-Type', 'application/json');
+  if (Platform.OS !== 'web') {
+    const cookie = await auth.getCookie();
+    if (cookie) headers.set('Cookie', cookie);
+  }
+  const response = await fetch(`${apiURL}/api${path}`, {
+    ...options,
+    headers,
+    credentials: Platform.OS === 'web' ? 'include' : 'omit',
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, payload.message ?? 'Something went wrong. Try again.', payload.available, payload.field);
+  }
+  return response.json();
+}
+
+export type StreetAddress = { street: string; unit: string; city: string; state: string; zip: string };
+export type AddressProfile = { address: StreetAddress; timeZone: string };
+export type MapCenter = { latitude: number; longitude: number };
+
+export const emptyAddress: StreetAddress = { street: '', unit: '', city: '', state: '', zip: '' };
+export const commonAllergens = ['Milk', 'Eggs', 'Fish', 'Crustacean shellfish', 'Tree nuts', 'Peanuts', 'Wheat', 'Soybeans', 'Sesame'];
+export type PickupMethod = 'door' | 'knock';
+export type Status = 'reserved' | 'picked_up' | 'canceled' | 'expired';
+export type Photo = 'biryani' | 'chana' | 'lentil';
+
+export interface Listing {
+  id: string;
+  title: string;
+  description: string;
+  allergens: string;
+  pickupCity: string | null;
+  pickupState: string | null;
+  pickupZip: string | null;
+  allergenStatus: 'known' | 'unknown' | null;
+  allergenSelections: string[];
+  returnMethod: PickupMethod | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  method: PickupMethod;
+  quantity: number;
+  limit: number | null;
+  photo: Photo | null;
+  canceledAt: string | null;
+}
+export interface AvailableListing extends Listing { remaining: number; mapCenter: MapCenter | null }
+export interface DetailedListing extends AvailableListing {
+  maxReservable: number;
+  owner: boolean;
+  editing?: { mode: 'details' | 'availability' | 'closed'; committedQuantity: number };
+  privatePickup?: { address: string; notes: string; structuredAddress: StreetAddress | null; returnNotes: string };
+}
+export interface ActivityData {
+  pickups: { id: string; listing: Listing; status: Status; quantity: number; address?: string; notes?: string; returnNotes?: string }[];
+  listings: (Listing & { reservations: { id: string; recipient: string; quantity: number; status: Status }[] })[];
+}
+
+export const methodLabel = { door: 'Leave at the door', knock: 'Knock at the door' };
+export const returnLabel = { door: 'Drop off at the front door', knock: 'Knock at the door' };
+
+export function pickupArea(listing: Listing) {
+  return [[listing.pickupCity, listing.pickupState].filter(Boolean).join(', '), listing.pickupZip].filter(Boolean).join(' ') || 'Pickup area unavailable';
+}
+
+export function allergenSummary(listing: Listing) {
+  if (listing.allergenStatus === 'unknown') return 'The host is unsure about allergens.';
+  return [...listing.allergenSelections, listing.allergens].filter(Boolean).join(' · ') || 'The host reported no known allergens.';
+}
+
+export function pickupTime(listing: Listing) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone: listing.timeZone, hour: 'numeric', minute: '2-digit' });
+  const start = format.format(new Date(listing.startsAt));
+  const end = format.format(new Date(listing.endsAt));
+  const begins = start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start;
+  return `${begins}–${end}`;
+}
+
+export function pickupDay(listing: Listing) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: listing.timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(listing.startsAt));
+}
+
+export function localDay(value = new Date(), timeZone?: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(value);
+}
+
+const fieldLabels: Record<string, string> = {
+  name: 'Name', email: 'Email', password: 'Password', title: 'Meal name', description: 'What’s included',
+  allergens: 'Allergen notes', allergenSelections: 'Allergens',
+  address: 'Street address', 'address.street': 'Street address', 'address.unit': 'Apartment or unit',
+  'address.city': 'City', 'address.state': 'State', 'address.zip': 'ZIP code',
+  pickupStart: 'Pickup start', pickupEnd: 'Pickup end', method: 'Pickup method', notes: 'Pickup instructions',
+  returnMethod: 'Pot return method', returnNotes: 'Pot return instructions', quantity: 'Total plates', limit: 'Limit per person',
+};
+
+export function showError(error: unknown) {
+  if (!(error instanceof Error)) return 'Something went wrong. Try again.';
+  const label = error instanceof ApiError && error.field ? fieldLabels[error.field] : undefined;
+  return label ? `${label} - ${error.message}` : error.message;
+}

@@ -1,0 +1,139 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
+import { PlatePhoto } from '../src/components/plate-photo';
+import { Button, Icon, IconButton, Loading, Note, Segments, Type } from '../src/components/ui';
+import { formatMealTitle } from '../src/meal-title';
+import { c, common } from '../src/theme';
+
+const statusCopy: Record<Status, string> = { reserved: 'Reserved', picked_up: 'Picked up', canceled: 'Canceled', expired: 'Expired' };
+
+function PlateSummary({ listing, label }: { listing: Listing; label: string }) {
+  return <View style={s.summary}>
+    {listing.photo ? <PlatePhoto photo={listing.photo} style={s.photo} /> : null}
+    <View style={{ flex: 1, gap: 2 }}>
+      <Type variant="sub" style={{ fontSize: 20, lineHeight: 24 }}>{formatMealTitle(listing.title)}</Type>
+      <Type variant="small">{pickupArea(listing)} · {pickupDay(listing)}</Type>
+      <Type variant="small">{pickupTime(listing)}</Type>
+    </View>
+    <View style={s.status}><Type variant="small" style={{ color: c.green }}>{label}</Type></View>
+  </View>;
+}
+
+export default function ActivityScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string; reserved?: string; published?: string }>();
+  const [tab, setTab] = useState<'pickups' | 'listings'>(params.tab === 'listings' ? 'listings' : 'pickups');
+  const [canceledFor, setCanceledFor] = useState<string>();
+  const [loaded, setLoaded] = useState<{ actor: string; activity: ActivityData }>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; action: string }>();
+  const session = auth.useSession();
+  const actor = session.data?.user.id;
+  const data = loaded?.actor === actor ? loaded?.activity : undefined;
+  const showCanceled = Boolean(actor && canceledFor === actor);
+  const hasCanceled = data?.pickups.some((pickup) => pickup.status === 'canceled');
+  const visiblePickups = data?.pickups.filter((pickup) => showCanceled || pickup.status !== 'canceled') ?? [];
+
+  useFocusEffect(useCallback(() => {
+    if (!actor) { setLoaded(undefined); return; }
+    const abort = new AbortController();
+    void request<ActivityData>('/activity', { signal: abort.signal }).then((activity) => setLoaded({ actor, activity }))
+      .catch((err) => { if (!abort.signal.aborted) setError(showError(err)); });
+    return () => abort.abort();
+  }, [actor, refresh]));
+
+  async function run(action: string) {
+    if (busy) return;
+    setError(''); setBusy(true);
+    try {
+      await request(action, { method: 'POST' });
+      setConfirm(undefined);
+      if (params.reserved || params.published) router.setParams({ reserved: undefined, published: undefined });
+      setRefresh((value) => value + 1);
+    } catch (err) {
+      setConfirm(undefined);
+      setError(showError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content}>
+    <View><Type variant="title">Activity</Type><Type>Manage your pickups and the meals you’ve offered.</Type></View>
+    {session.isPending ? <Loading /> : null}
+    {!session.isPending && !actor ? <><Note>Sign in to see your pickups and listings.</Note><Button label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity' } })} /></> : null}
+    {actor ? <>
+      <Segments options={[{ value: 'pickups', label: 'My Pickups' }, { value: 'listings', label: 'My Listings' }]} value={tab} onChange={setTab} />
+      {params.reserved && tab === 'pickups' ? <Note>{params.reserved} {params.reserved === '1' ? 'plate' : 'plates'} reserved. Your pickup details are below.</Note> : null}
+      {params.published && tab === 'listings' ? <Note>{params.published === 'updated' ? 'Your changes are saved.' : 'Your listing is live.'}</Note> : null}
+      {error ? <Note error>{error}</Note> : null}
+      {!data && !error ? <Loading /> : null}
+      {!data && error ? <Button label="Try again" tone="outline" onPress={() => { setError(''); setRefresh((value) => value + 1); }} /> : null}
+      {data && tab === 'pickups' ? <>
+        {hasCanceled ? <Pressable accessibilityRole="checkbox" aria-checked={showCanceled} accessibilityState={{ checked: showCanceled }}
+          onPress={() => setCanceledFor(showCanceled ? undefined : actor)} style={s.checkbox}>
+          <Icon name={showCanceled ? 'checkbox-outline' : 'square-outline'} color={c.rust} />
+          <Type variant="label">Show canceled reservations</Type>
+        </Pressable> : null}
+        {visiblePickups.length ? visiblePickups.map((pickup) => <View key={pickup.id} style={s.card}>
+          <PlateSummary listing={pickup.listing} label={statusCopy[pickup.status]} />
+          <View style={s.section}><Type variant="label">Quantity</Type><Type>{pickup.quantity} {pickup.quantity === 1 ? 'plate' : 'plates'}</Type></View>
+          {pickup.address ? <View style={s.pickup}>
+            <Icon name="location-outline" color={c.rust} />
+            <View style={{ flex: 1 }}><Type variant="label">{pickup.status === 'picked_up' ? 'Pot return address' : 'Pickup address'}</Type><Type>{pickup.address}</Type>
+              {pickup.status === 'reserved' ? <Type variant="small">{methodLabel[pickup.listing.method]}{pickup.notes ? ` · ${pickup.notes}` : ''}</Type> : null}</View>
+          </View> : null}
+          {pickup.listing.returnMethod && pickup.address ? <View style={s.pickup}>
+            <Icon name="return-up-back-outline" color={c.rust} />
+            <View style={{ flex: 1 }}><Type variant="label">Return the empty pot</Type>
+              <Type variant="small">{returnLabel[pickup.listing.returnMethod]}{pickup.returnNotes ? ` · ${pickup.returnNotes}` : ''}</Type></View>
+          </View> : null}
+          {pickup.status === 'reserved' ? <Button tone="outline" label="Cancel reservation" disabled={busy}
+            onPress={() => setConfirm({ title: 'Cancel reservation?', body: 'These plates will be released for someone else to reserve.', action: `/reservations/${pickup.id}/cancel` })} /> : null}
+        </View>) : <><Note>{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button label="Find an iftar" onPress={() => router.replace('/')} /></>}
+      </> : null}
+      {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
+        const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
+        return <View key={listing.id} style={s.card}>
+          <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} />
+          <View style={s.section}><Type variant="label">Plates offered</Type><Type>{listing.quantity}</Type></View>
+          {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
+            <View style={{ flex: 1 }}><Type variant="label">{item.recipient} · {item.quantity} {item.quantity === 1 ? 'plate' : 'plates'}</Type><Type variant="small">{statusCopy[item.status]}</Type></View>
+            {item.status === 'reserved' && active ? <Button label="Mark picked up" tone="outline" disabled={busy} onPress={() => { void run(`/reservations/${item.id}/pickup`); }} /> : null}
+          </View>)}
+          {active ? <View style={s.actions}>
+            <Button tone="outline" label={listing.reservations.length ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
+            <Button tone="outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
+          </View> : null}
+        </View>;
+      }) : <><Note>You haven’t offered any plates yet.</Note><Button label="Offer a plate" onPress={() => router.replace('/offer')} /></> : null}
+    </> : null}
+    <Modal transparent animationType="fade" visible={Boolean(confirm)} onRequestClose={() => { if (!busy) setConfirm(undefined); }}>
+      <View style={s.backdrop}><View style={s.modal} accessibilityViewIsModal>
+        <View style={common.spread}><Type variant="sub">{confirm?.title}</Type>
+          <IconButton label="Close confirmation" name="close" onPress={() => { if (!busy) setConfirm(undefined); }} /></View>
+        <Type>{confirm?.body}</Type>
+        <Button label={busy ? 'Canceling…' : 'Yes, cancel'} disabled={busy} onPress={() => { if (confirm) void run(confirm.action); }} />
+        <Button tone="outline" label="Keep it" disabled={busy} onPress={() => setConfirm(undefined)} />
+      </View></View>
+    </Modal>
+  </ScrollView>;
+}
+
+const s = StyleSheet.create({
+  checkbox: { ...common.row, minHeight: 44, gap: 9, alignSelf: 'flex-start' },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 12, gap: 12 },
+  summary: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  photo: { width: 62, height: 62, borderRadius: 9 },
+  status: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: c.sage },
+  section: { ...common.spread, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 },
+  pickup: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 9, padding: 10, backgroundColor: '#F5E8D6' },
+  reservation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  backdrop: { flex: 1, backgroundColor: '#2D1B1366', alignItems: 'center', justifyContent: 'center', padding: 17 },
+  modal: { width: '100%', maxWidth: 430, borderRadius: 19, padding: 17, gap: 12, backgroundColor: c.surface },
+});

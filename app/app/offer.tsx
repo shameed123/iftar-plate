@@ -1,0 +1,225 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
+import { AddressFields } from '../src/components/address-fields';
+import { Button, Field, Icon, Loading, Note, Segments, Type } from '../src/components/ui';
+import { formatMealTitle } from '../src/meal-title';
+import { c, common } from '../src/theme';
+
+const methods = ['door', 'knock'] as const;
+
+function localTime(value: Date, timeZone: string) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(value);
+}
+
+const initial = {
+  title: '', description: '', allergens: '', allergenStatus: 'unknown' as 'known' | 'unknown', allergenSelections: [] as string[],
+  quantity: '4', limit: '', day: '', start: '17:45', end: '18:30', address: emptyAddress,
+  method: 'door' as PickupMethod, notes: '', returnRequired: false, returnMethod: 'door' as PickupMethod, returnNotes: '',
+};
+
+function MethodOptions({ value, onChange, labels }: { value: PickupMethod; onChange: (value: PickupMethod) => void; labels: Record<PickupMethod, string> }) {
+  return <>{methods.map((method) => <Pressable key={method} accessibilityRole="radio" aria-checked={value === method} accessibilityState={{ checked: value === method }}
+    onPress={() => onChange(method)} style={[s.radio, value === method && s.checked]}>
+    <Icon name={value === method ? 'radio-button-on-outline' : 'radio-button-off-outline'} color={c.rust} />
+    <Type variant="label">{labels[method]}</Type>
+  </Pressable>)}</>;
+}
+
+export default function OfferScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const router = useRouter();
+  const session = auth.useSession();
+  const actor = session.data?.user.id;
+  const target = actor ? `${actor}:${id ?? ''}` : '';
+  const [loadedTarget, setLoadedTarget] = useState('');
+  const [editing, setEditing] = useState<DetailedListing['editing']>();
+  const [reloadEdit, setReloadEdit] = useState(false);
+  const [form, setForm] = useState(() => ({ ...initial, day: localDay() }));
+  const [profile, setProfile] = useState<AddressProfile | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!actor) return;
+    const abort = new AbortController();
+    setLoading(true); setLoadError(''); setError(''); setReloadEdit(false);
+    void Promise.all([
+      request<AddressProfile | null>('/profile', { signal: abort.signal }),
+      id ? request<DetailedListing>(`/listings/${id}`, { signal: abort.signal }) : Promise.resolve(null),
+    ]).then(([saved, plate]) => {
+      if (abort.signal.aborted) return;
+      setProfile(saved);
+      if (plate) {
+        if (!plate.editing || !plate.privatePickup) throw new Error('This listing cannot be edited.');
+        if (plate.editing.mode === 'closed') throw new Error('This listing has closed.');
+        setEditing(plate.editing);
+        setForm({
+          title: plate.title, description: plate.description,
+          allergens: plate.allergens, allergenStatus: plate.allergenStatus ?? (plate.allergens ? 'known' : 'unknown'),
+          allergenSelections: plate.allergenSelections,
+          quantity: String(plate.quantity), limit: plate.limit ? String(plate.limit) : '',
+          day: localDay(new Date(plate.startsAt), plate.timeZone),
+          start: localTime(new Date(plate.startsAt), plate.timeZone), end: localTime(new Date(plate.endsAt), plate.timeZone),
+          address: plate.privatePickup.structuredAddress ?? saved?.address ?? emptyAddress, method: plate.method,
+          notes: plate.privatePickup.notes, returnRequired: Boolean(plate.returnMethod),
+          returnMethod: plate.returnMethod ?? 'door', returnNotes: plate.privatePickup.returnNotes,
+        });
+      } else {
+        setEditing(undefined);
+        setForm({ ...initial, day: localDay(new Date(), saved?.timeZone), address: saved?.address ?? emptyAddress });
+      }
+    }).catch((err) => { if (!abort.signal.aborted) setLoadError(showError(err)); })
+      .finally(() => {
+        if (!abort.signal.aborted) {
+          setLoadedTarget(target);
+          setLoading(false);
+        }
+      });
+    return () => abort.abort();
+  }, [actor, id, retry, target]);
+
+  const availabilityOnly = editing?.mode === 'availability';
+  function openListings() {
+    router.replace({ pathname: '/activity', params: { tab: 'listings' } });
+  }
+
+  function change<K extends keyof typeof form>(key: K, value: typeof form[K]) {
+    setForm((old) => ({ ...old, [key]: value }));
+  }
+
+  function changeAllergenStatus(status: typeof form.allergenStatus) {
+    setForm((old) => ({
+      ...old,
+      allergenStatus: status,
+      allergenSelections: status === 'unknown' ? [] : old.allergenSelections,
+    }));
+  }
+
+  function toggleAllergen(allergen: string) {
+    setForm((old) => ({
+      ...old,
+      allergenStatus: 'known',
+      allergenSelections: old.allergenSelections.includes(allergen)
+        ? old.allergenSelections.filter((item) => item !== allergen)
+        : [...old.allergenSelections, allergen],
+    }));
+  }
+
+  async function submit() {
+    if (busy) return;
+    setError(''); setReloadEdit(false); setBusy(true);
+    try {
+      const { day, start, end, quantity, limit, returnRequired, returnMethod, ...values } = form;
+      const stock = { quantity: Number(quantity), limit: limit ? Number(limit) : null };
+      if (id && availabilityOnly) {
+        await request(`/listings/${id}/availability`, { method: 'PUT', body: JSON.stringify(stock) });
+      } else {
+        await request(id ? `/listings/${id}` : '/listings', {
+          method: id ? 'PUT' : 'POST',
+          body: JSON.stringify({ ...values, pickupStart: `${day}T${start}`, pickupEnd: `${day}T${end}`, ...stock, returnMethod: returnRequired ? returnMethod : null }),
+        });
+      }
+      router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : 'new' } });
+    } catch (err) {
+      setError(showError(err));
+      if (id && err instanceof ApiError && err.status === 409) setReloadEdit(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (session.isPending || (actor && (loading || loadedTarget !== target))) return <Loading />;
+  const requiresAddress = Boolean(actor && !profile && !availabilityOnly && !loadError);
+  const canEdit = actor && !loadError && !requiresAddress;
+  return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
+      <View>
+        <Type variant="title">{availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}</Type>
+        <Type>{id && form.title ? formatMealTitle(form.title) : 'Share an iftar meal with your community.'}</Type>
+      </View>
+      {!actor || requiresAddress ? <>
+        <Note>{actor ? 'Add your US address before offering plates.' : 'Sign in to publish a meal and manage your pickups.'}</Note>
+        <Button label={actor ? 'Add your address' : 'Sign in to offer plates'} onPress={() => router.push({ pathname: '/account', params: { next: 'offer', edit: id } })} />
+      </> : null}
+      {actor && loadError ? <><Note error>{loadError}</Note><Button label="Try again" tone="outline" onPress={() => setRetry((count) => count + 1)} /></> : null}
+      {canEdit ? <>
+        {availabilityOnly ? <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note> : <>
+          <Type variant="sub" style={s.section}>Meal</Type>
+          <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
+          <Field label="What’s included?" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
+        </>}
+        <View style={s.row}>
+          <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
+            hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for reservations and pickups.` : undefined} /></View>
+          <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
+            hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
+        </View>
+        {availabilityOnly ? null : <>
+          <Type variant="sub" style={s.section}>Pickup</Type>
+          <Type variant="label">Pickup address</Type>
+          <AddressFields address={form.address} onChange={(value) => change('address', value)} />
+          <Field label="Pickup date" placeholder="YYYY-MM-DD" value={form.day} onChangeText={(v) => change('day', v)} />
+          <View style={s.row}>
+            <View style={s.flex}><Field label="Starts (24-hour)" placeholder="17:45" value={form.start} onChangeText={(v) => change('start', v)} /></View>
+            <View style={s.flex}><Field label="Ends (24-hour)" placeholder="18:30" value={form.end} onChangeText={(v) => change('end', v)} /></View>
+          </View>
+          <Type variant="small">Enter times in the pickup address’s local time.</Type>
+          <Type variant="label">Pickup method</Type>
+          <MethodOptions value={form.method} onChange={(value) => change('method', value)} labels={methodLabel} />
+          <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
+            hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
+          <Type variant="sub" style={s.section}>Pot return</Type>
+          <Type variant="label">Do guests need to return the empty pot?</Type>
+          <Segments options={[{ value: 'no', label: 'No return' }, { value: 'yes', label: 'Return it' }]}
+            value={form.returnRequired ? 'yes' : 'no'} onChange={(value) => change('returnRequired', value === 'yes')} />
+          {form.returnRequired ? <>
+            <Type variant="label">How should guests return it?</Type>
+            <MethodOptions value={form.returnMethod} onChange={(value) => change('returnMethod', value)} labels={returnLabel} />
+            <Field label="Pot return instructions (optional)" placeholder="e.g. Please return the pot the next day." maxLength={120}
+              hint={`${form.returnNotes.length}/120 characters`} value={form.returnNotes} onChangeText={(v) => change('returnNotes', v)} />
+          </> : null}
+          <Note>Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
+          <Type variant="sub" style={s.section}>Allergens</Type>
+          <Type variant="label">Do you know which allergens are present?</Type>
+          <Segments options={[{ value: 'unknown', label: 'Unknown' }, { value: 'known', label: 'Known' }]}
+            value={form.allergenStatus} onChange={changeAllergenStatus} />
+          <Type variant="small">Select any allergens you know are present.</Type>
+          <View style={s.chips}>
+            {commonAllergens.map((allergen) => {
+              const selected = form.allergenStatus === 'known' && form.allergenSelections.includes(allergen);
+              return <Pressable key={allergen} accessibilityRole="checkbox" aria-checked={selected} accessibilityState={{ checked: selected }}
+                onPress={() => toggleAllergen(allergen)} style={[s.chip, selected && s.selectedChip]}>
+                {selected ? <Icon name="checkmark" color={c.white} size={15} /> : null}
+                <Type variant="label" style={selected ? { color: c.white } : undefined}>{allergen}</Type>
+              </Pressable>;
+            })}
+          </View>
+          {form.allergenStatus === 'known' ? (
+            <Field label="Allergen notes (optional)" placeholder="Other allergens or possible cross-contact" maxLength={180}
+              value={form.allergens} onChangeText={(v) => change('allergens', v)} />
+          ) : null}
+        </>}
+        {error ? <Note error>{error}</Note> : null}
+        <Button label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : 'Publish listing'} disabled={busy} onPress={() => { void submit(); }} />
+        {reloadEdit ? <Button label="Reload listing" tone="outline" onPress={() => setRetry((count) => count + 1)} /> : null}
+      </> : null}
+      {id && actor ? <Button label="Back to My Listings" tone="outline" onPress={openListings} /> : null}
+    </ScrollView>
+  </KeyboardAvoidingView>;
+}
+
+const s = StyleSheet.create({
+  section: { backgroundColor: '#F5E5CF', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 5 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  flex: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: { minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, borderColor: c.line, backgroundColor: c.surface, borderWidth: 1 },
+  selectedChip: { backgroundColor: c.rust, borderColor: c.rust },
+  radio: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10, borderWidth: 1, borderColor: c.line },
+  checked: { borderColor: c.rust, backgroundColor: c.surface },
+});

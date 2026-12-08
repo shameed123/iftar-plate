@@ -1,0 +1,135 @@
+import { Image } from 'expo-image';
+import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { common, c, font } from '../theme';
+import { Geometry } from './decor';
+import { art, Brand, Button, Icon, IconButton, Type, type IconName } from './ui';
+
+const tabs = [
+  { label: 'Browse', route: '/', icon: 'search-outline' },
+  { label: 'Offer a Plate', route: '/offer', icon: 'add-circle-outline' },
+  { label: 'Activity', route: '/activity', icon: 'calendar-outline' },
+] as const;
+
+function StoreControl({ title, icon, url }: { title: string; icon: IconName; url?: string }) {
+  return <Pressable accessibilityRole={url ? 'link' : 'button'} accessibilityLabel={url ? title : `${title}, coming soon`}
+    disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={s.store}>
+    <Icon name={icon} color="#FFF9EE" size={25} />
+    <View>
+      <Type style={s.storeCaption}>{url ? 'Available on' : 'Coming soon on'}</Type>
+      <Type style={s.storeTitle}>{title}</Type>
+    </View>
+  </Pressable>;
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { id } = useGlobalSearchParams<{ id?: string }>();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const desktop = Platform.OS === 'web' && width >= 940;
+  const [info, setInfo] = useState(false);
+  const selected = pathname.startsWith('/offer') ? '/offer' : pathname.startsWith('/activity') ? '/activity' : '/';
+  const heroWidth = Math.min(width * .42, 570);
+  const heroText = Math.min(83, Math.floor(heroWidth / 6.6));
+
+  const phone = <View style={[s.phone, desktop && [s.frame, { width: Math.min(464, width * .38), height: Math.min(Math.max(height - 112, 585), 900) }]]}>
+    <View style={[s.appHeader, { paddingTop: desktop ? 12 : insets.top + 8 }]}>
+      <View style={common.row}>
+        {pathname !== '/' && pathname !== '/offer' && pathname !== '/activity' ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
+        <View>
+          <Brand size={44} />
+          {pathname === '/' ? <View style={s.location}><Icon name="location-outline" size={13} color={c.rust} /><Type variant="small">United States</Type></View> : null}
+        </View>
+      </View>
+      <IconButton label="Account" name="person-outline" onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
+    </View>
+    <View style={s.routes}>{children}</View>
+    <View style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
+      {tabs.map((tab) => <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: selected === tab.route }}
+        onPress={() => { if (pathname !== tab.route || (tab.route === '/offer' && id)) router.replace(tab.route); }} style={s.tab}>
+        <Icon name={tab.icon} size={23} color={selected === tab.route ? c.rust : c.ink} />
+        <Type style={[s.navLabel, selected === tab.route && { color: c.rust }]}>{tab.label}</Type>
+        <View style={[s.indicator, selected === tab.route && { backgroundColor: c.rust }]} />
+      </Pressable>)}
+    </View>
+  </View>;
+
+  if (!desktop) return phone;
+
+  return <ScrollView style={s.desktop} contentContainerStyle={s.desktopContent}>
+    <View pointerEvents="none" style={s.ornamentLayer}>
+      <View style={s.cornerTop}><Geometry /></View>
+      <View style={s.cornerBottom}><Geometry /></View>
+    </View>
+    <View style={s.desktopHeader}>
+      <Brand size={54} titleSize={35} />
+      <Button tone="outline" label="How it works" onPress={() => setInfo(true)} style={s.infoButton} />
+    </View>
+    <View style={s.layout}>
+      <View style={[s.landing, { width: heroWidth }]}>
+        <View style={[s.arch, { height: Math.min(heroWidth * .59, Math.max(210, height * .31)) }]}>
+          <Image source={art.table} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel="A table set with chicken biryani, dates, and a Ramazan lantern" />
+        </View>
+        <View style={{ gap: 1, marginTop: 3 }}>
+          <Type variant="title" style={[s.headline, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An extra plate.</Type>
+          <Type variant="title" style={[s.headline, s.headlineAccent, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An open table.</Type>
+        </View>
+        <Type style={s.intro}>Share a homemade iftar with a neighbor, or find a plate to break your fast.</Type>
+        <View style={s.stores}>
+          <StoreControl title="App Store" icon="logo-apple" url={process.env.EXPO_PUBLIC_APP_STORE_URL} />
+          <StoreControl title="Google Play" icon="logo-google-playstore" url={process.env.EXPO_PUBLIC_GOOGLE_PLAY_URL} />
+        </View>
+      </View>
+      {phone}
+    </View>
+    <Modal animationType="fade" visible={info} transparent onRequestClose={() => setInfo(false)}>
+      <View style={s.modalBackdrop}>
+        <View accessibilityViewIsModal style={s.modal}>
+          <View style={common.spread}>
+            <Type variant="sub">How it works</Type>
+            <IconButton label="Close how it works" name="close" onPress={() => setInfo(false)} />
+          </View>
+          <Type><Type variant="label">Find a meal. </Type>Browse free homemade iftar plates by meal or neighborhood.</Type>
+          <Type><Type variant="label">Reserve your plates. </Type>Choose how many you need. Your pickup details appear once you reserve.</Type>
+          <Type><Type variant="label">Share an extra plate. </Type>Set the pickup time and tell guests to knock or look by the door.</Type>
+          <Button label="Browse plates" onPress={() => { setInfo(false); router.replace('/'); }} />
+        </View>
+      </View>
+    </Modal>
+  </ScrollView>;
+}
+
+const s = StyleSheet.create({
+  desktop: { flex: 1, backgroundColor: c.paper },
+  desktopContent: { flexGrow: 1, paddingHorizontal: 42, paddingTop: 18, paddingBottom: 24, position: 'relative' },
+  desktopHeader: { width: '100%', maxWidth: 1294, alignSelf: 'center', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 },
+  layout: { flex: 1, width: '100%', maxWidth: 1198, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '8%', zIndex: 1 },
+  landing: { gap: 16 },
+  ornamentLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  cornerTop: { position: 'absolute', top: -88, left: -66, transform: [{ rotate: '20deg' }] },
+  cornerBottom: { position: 'absolute', bottom: -69, right: -62, transform: [{ rotate: '20deg' }] },
+  infoButton: { borderColor: '#BFA38C', paddingHorizontal: 20, borderRadius: 30, minHeight: 41, backgroundColor: c.paper },
+  arch: { width: '100%', overflow: 'hidden', borderTopLeftRadius: 325, borderTopRightRadius: 325, backgroundColor: c.peach },
+  headline: { letterSpacing: -3.3 },
+  headlineAccent: { color: c.rust, fontFamily: font.italic },
+  intro: { maxWidth: 550, fontSize: 24, lineHeight: 34, marginBottom: 7, color: c.muted },
+  stores: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138 },
+  storeCaption: { color: '#F5E6D1', fontSize: 10, lineHeight: 13 },
+  storeTitle: { color: c.white, fontFamily: font.bold, fontSize: 16, lineHeight: 20 },
+  phone: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: c.paper, overflow: 'hidden', width: '100%' },
+  frame: { flexGrow: 0, flexShrink: 0, borderRadius: 51, borderWidth: 6, borderColor: '#E6C8A4', boxShadow: '0 18px 52px #87543137, 0 0 0 1px #AA8258', backgroundColor: c.paper },
+  routes: { flex: 1, minHeight: 0 },
+  appHeader: { paddingHorizontal: 16, paddingBottom: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  location: { marginLeft: 49, marginTop: -5, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  nav: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.line, paddingTop: 7, backgroundColor: c.surface },
+  tab: { flex: 1, gap: 3, minHeight: 49, alignItems: 'center', justifyContent: 'center' },
+  navLabel: { fontFamily: font.bold, fontSize: 12, lineHeight: 15 },
+  indicator: { height: 3, borderRadius: 2, width: 40, marginTop: 2 },
+  modalBackdrop: { flex: 1, backgroundColor: '#291A1766', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 20, backgroundColor: c.surface, gap: 14 },
+});
