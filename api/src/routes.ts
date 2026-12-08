@@ -10,6 +10,7 @@ import { allowedQuantity, availabilityInput, getInventory, listingSelection, loc
 import { addressInput, findProfile, requireProfile, storeAddress, verifyAddress } from './addresses.js';
 import { mapAsset } from './map-assets.js';
 import { RequestError } from './request-error.js';
+import { zipPlace } from './zip-codes.js';
 import { zipCenter } from './zip-map.js';
 
 export const app = new Hono();
@@ -108,6 +109,12 @@ app.put('/api/profile/address', async (c) => {
   await storeAddress(actor.id, profile);
   c.header('Cache-Control', 'private, no-store');
   return c.json(profile);
+});
+
+app.get('/api/zip-codes/:zip', (c) => {
+  const zip = z.string().regex(/^\d{5}$/).parse(c.req.param('zip'));
+  c.header('Cache-Control', 'public, max-age=86400');
+  return c.json(zipPlace(zip));
 });
 
 app.get('/api/health', async (c) => {

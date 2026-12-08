@@ -162,7 +162,7 @@ export default function OfferScreen() {
         {availabilityOnly ? null : <>
           <Type variant="sub" style={s.section}>Pickup</Type>
           <Type variant="label">Pickup address</Type>
-          <AddressFields address={form.address} onChange={(value) => change('address', value)} />
+          <AddressFields address={form.address} onChange={(update) => setForm((current) => ({ ...current, address: update(current.address) }))} />
           <Field label="Pickup date" placeholder="YYYY-MM-DD" value={form.day} onChangeText={(v) => change('day', v)} />
           <View style={s.row}>
             <View style={s.flex}><Field label="Starts (24-hour)" placeholder="17:45" value={form.start} onChangeText={(v) => change('start', v)} /></View>
