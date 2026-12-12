@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
+import { auth, pickupArea, pickupDay, pickupMethod, pickupTime, platePrice, request, returnLabel, showError, type ActivityData, type Listing, type Status } from '../src/api';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlatePhoto } from '../src/components/plate-photo';
 import { PlateProgress } from '../src/components/plate-progress';
+import { ScreenIntro } from '../src/components/screen-intro';
 import { Button, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common, glass } from '../src/theme';
@@ -21,9 +22,10 @@ function PlateSummary({ listing, label, status }: { listing: Listing; label: str
     {listing.photo ? <PlatePhoto photo={listing.photo} style={s.photo} /> : null}
     <View style={{ flex: 1, gap: 2 }}>
       <Type variant="sub" style={{ fontSize: 20, lineHeight: 24 }}>{formatMealTitle(listing.title)}</Type>
+      {listing.restaurantName ? <IconLabel icon="storefront-outline" variant="small">{listing.restaurantName}</IconLabel> : null}
       <IconLabel icon="location-outline" variant="small">{pickupArea(listing)}</IconLabel>
       <IconLabel icon="calendar-outline" variant="small">{pickupDay(listing)} · {pickupTime(listing)}</IconLabel>
-      <IconLabel icon={status ? statusIcons[status] : label === 'Open' ? 'ellipse-outline' : 'lock-closed-outline'}
+      <IconLabel icon={status ? statusIcons[status] : label === 'Sponsored' ? 'heart-outline' : label === 'Open' ? 'ellipse-outline' : 'lock-closed-outline'}
         variant="small" color={color} textStyle={{ color }} style={[s.status, status === 'canceled' && s.canceledBadge]}>{label}</IconLabel>
     </View>
   </View>;
@@ -31,8 +33,8 @@ function PlateSummary({ listing, label, status }: { listing: Listing; label: str
 
 export default function ActivityScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string; reserved?: string; published?: string }>();
-  const [tab, setTab] = useState<'pickups' | 'listings'>(params.tab === 'listings' ? 'listings' : 'pickups');
+  const params = useLocalSearchParams<{ tab?: string; reserved?: string; published?: string; sponsored?: string }>();
+  const tab = params.tab === 'listings' || params.tab === 'sponsorships' ? params.tab : 'pickups';
   const [canceledFor, setCanceledFor] = useState<string>();
   const [loaded, setLoaded] = useState<{ actor: string; activity: ActivityData }>();
   const [error, setError] = useState('');
@@ -71,13 +73,16 @@ export default function ActivityScreen() {
   }
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content}>
-    <View><IconLabel icon="calendar-outline" variant="title">Activity</IconLabel><Type>Manage your pickups and the meals you’ve offered.</Type></View>
+    <ScreenIntro title="Activity" description="Find your pickup details, manage the plates you’ve offered, and review your donations." />
     {session.isPending ? <Loading /> : null}
-    {!session.isPending && !actor ? <><Note icon="log-in-outline">Sign in to see your pickups and listings.</Note><Button icon="log-in-outline" label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity' } })} /></> : null}
+    {!session.isPending && !actor ? <><Note icon="log-in-outline">Sign in to see your activity.</Note><Button icon="log-in-outline" label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity', tab } })} /></> : null}
     {actor ? <>
-      <Segments options={[{ value: 'pickups', label: 'My Pickups', icon: 'bag-handle-outline' }, { value: 'listings', label: 'My Listings', icon: 'list-outline' }]} value={tab} onChange={setTab} />
+      <Segments options={[{ value: 'pickups', label: 'My Pickups' }, { value: 'listings', label: 'My Listings' }, { value: 'sponsorships', label: 'Sponsorships' }]}
+        value={tab} onChange={(value) => router.setParams({ tab: value })} />
       {params.reserved && tab === 'pickups' ? <Note icon="checkmark-circle-outline">{params.reserved} {params.reserved === '1' ? 'plate' : 'plates'} reserved. Your pickup details are below.</Note> : null}
-      {params.published && tab === 'listings' ? <Note icon="checkmark-circle-outline">{params.published === 'updated' ? 'Your changes are saved.' : 'Your listing is live.'}</Note> : null}
+      {params.published && tab === 'listings' ? <Note icon="checkmark-circle-outline">{params.published === 'updated' ? 'Your changes are saved.'
+        : params.published === 'self-sponsored' ? 'Your plates are sponsored and available for free pickup.' : 'Your listing is live.'}</Note> : null}
+      {params.sponsored && tab === 'sponsorships' ? <Note icon="checkmark-circle-outline">{params.sponsored} {params.sponsored === '1' ? 'plate sponsored. Guests can now reserve it.' : 'plates sponsored. Guests can now reserve them.'}</Note> : null}
       {error ? <Note error>{error}</Note> : null}
       {!data && !error ? <Loading /> : null}
       {!data && error ? <Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => { setError(''); setRefresh((value) => value + 1); }} /> : null}
@@ -93,7 +98,7 @@ export default function ActivityScreen() {
           {pickup.address ? <View style={s.pickup}>
             <Icon name="location-outline" color={c.rust} />
             <View style={{ flex: 1 }}><Type variant="label">{pickup.status === 'picked_up' ? 'Pot return address' : 'Pickup address'}</Type><Type>{pickup.address}</Type>
-              {pickup.status === 'reserved' ? <Type variant="small">{methodLabel[pickup.listing.method]}{pickup.notes ? ` · ${pickup.notes}` : ''}</Type> : null}</View>
+              {pickup.status === 'reserved' ? <Type variant="small">{pickupMethod(pickup.listing)}{pickup.notes ? ` · ${pickup.notes}` : ''}</Type> : null}</View>
           </View> : null}
           {pickup.listing.returnMethod && pickup.address ? <View style={s.pickup}>
             <Icon name="return-up-back-outline" color={c.rust} />
@@ -104,12 +109,29 @@ export default function ActivityScreen() {
             onPress={() => setConfirm({ title: 'Cancel reservation?', body: 'These plates will be released for someone else to reserve.', action: `/reservations/${pickup.id}/cancel` })} /> : null}
         </FrostedView>) : <><Note icon="bag-handle-outline">{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button icon="compass-outline" label="Find an iftar" onPress={() => router.replace('/')} /></>}
       </> : null}
+      {data && tab === 'sponsorships' ? data.sponsorships.length ? data.sponsorships.map((sponsorship) => {
+        const { listing, quantity, priceCents } = sponsorship;
+        const status = listing.canceledAt ? 'canceled' : undefined;
+        return <FrostedView key={sponsorship.id} style={s.card}>
+          <PlateSummary listing={listing} label={status ? 'Canceled' : 'Sponsored'} status={status} />
+          <View style={s.section}>
+            <IconLabel icon="heart-outline">{quantity} {quantity === 1 ? 'plate' : 'plates'}</IconLabel>
+            <Type>{platePrice(quantity * priceCents)} simulated total</Type>
+          </View>
+        </FrostedView>;
+      }) : <><Note icon="heart-outline">You haven’t sponsored any plates yet.</Note><Button icon="heart-outline" label="Find plates to donate"
+        onPress={() => router.replace({ pathname: '/', params: { view: 'sponsor' } })} /></> : null}
       {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
         const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
         const pickedUp = listing.reservations.reduce((total, item) => item.status === 'picked_up' ? total + item.quantity : total, 0);
         return <FrostedView key={listing.id} style={s.card}>
           <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} status={listing.canceledAt ? 'canceled' : undefined} />
-          <PlateProgress offered={listing.quantity} pickedUp={pickedUp} />
+          <PlateProgress offered={listing.quantity} pickedUp={pickedUp} sponsored={listing.restaurantName ? listing.sponsoredQuantity : undefined}
+            toSponsor={active && listing.restaurantName ? listing.quantity - listing.sponsoredQuantity : 0} />
+          {listing.restaurantName ? <View style={s.section}>
+            <IconLabel icon="heart-outline">{listing.sponsoredQuantity} of {listing.quantity} sponsored</IconLabel>
+            {listing.priceCents !== null ? <Type variant="small">{platePrice(listing.priceCents)} per plate</Type> : null}
+          </View> : null}
           {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
             <Icon name={statusIcons[item.status]} color={item.status === 'canceled' ? canceledColor : item.status === 'picked_up' ? c.green : c.muted} />
             <View style={{ flex: 1 }}>
@@ -119,8 +141,10 @@ export default function ActivityScreen() {
             {item.status === 'reserved' && active ? <Button icon="checkmark-outline" label="Mark picked up" tone="outline" disabled={busy} onPress={() => { void run(`/reservations/${item.id}/pickup`); }} /> : null}
           </View>)}
           {active ? <View style={s.actions}>
-            <Button tone="outline" icon="create-outline" label={listing.reservations.length ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
-            <Button tone="outline" icon="close-circle-outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
+            <Button tone="outline" icon="create-outline" label={listing.reservations.length || listing.sponsoredQuantity > 0 ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
+            <Button tone="outline" icon="close-circle-outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: listing.sponsoredQuantity > 0
+              ? 'This closes the listing, cancels active reservations, and marks the sponsorships as canceled.'
+              : 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
           </View> : null}
         </FrostedView>;
       }) : <><Note icon="restaurant-outline">You haven’t offered any plates yet.</Note><Button icon="add-circle-outline" label="Offer a plate" onPress={() => router.replace('/offer')} /></> : null}

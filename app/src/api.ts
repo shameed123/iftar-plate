@@ -39,17 +39,20 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 }
 
 export type StreetAddress = { street: string; unit: string; city: string; state: string; zip: string };
-export type AddressProfile = { address: StreetAddress; timeZone: string };
+export type AddressProfile = { address: StreetAddress; timeZone: string; restaurantName: string | null };
 export type MapCenter = { latitude: number; longitude: number };
 
 export const emptyAddress: StreetAddress = { street: '', unit: '', city: '', state: '', zip: '' };
 export const commonAllergens = ['Milk', 'Eggs', 'Fish', 'Crustacean shellfish', 'Tree nuts', 'Peanuts', 'Wheat', 'Soybeans', 'Sesame'];
 export type PickupMethod = 'door' | 'knock';
+export type BrowseView = 'pickup' | 'sponsor';
 export type Status = 'reserved' | 'picked_up' | 'canceled' | 'expired';
 export type Photo = 'biryani' | 'chana' | 'lentil';
 
 export interface Listing {
   id: string;
+  restaurantName: string | null;
+  priceCents: number | null;
   title: string;
   description: string;
   allergens: string;
@@ -72,6 +75,8 @@ export interface Listing {
 export interface AvailableListing extends Listing { remaining: number; mapCenter: MapCenter | null }
 export interface DetailedListing extends AvailableListing {
   pickedUpQuantity?: number;
+  sponsoredQuantity: number;
+  maxSponsorable: number;
   maxReservable: number;
   owner: boolean;
   editing?: { mode: 'details' | 'availability' | 'closed'; committedQuantity: number };
@@ -79,19 +84,25 @@ export interface DetailedListing extends AvailableListing {
 }
 export interface ActivityData {
   pickups: { id: string; listing: Listing; status: Status; quantity: number; address?: string; notes?: string; returnNotes?: string }[];
-  listings: (Listing & { reservations: { id: string; recipient: string; quantity: number; status: Status }[] })[];
+  listings: (Listing & { sponsoredQuantity: number; reservations: { id: string; recipient: string; quantity: number; status: Status }[] })[];
+  sponsorships: { id: string; listing: Listing; quantity: number; priceCents: number }[];
 }
 
 export const methodLabel = { door: 'Pick up at the door', knock: 'Ring the bell' };
 export const returnLabel = { door: 'Drop off at the front door', knock: 'Knock at the door' };
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+export const platePrice = (cents: number) => usd.format(cents / 100);
+export const pickupMethod = (listing: Listing) => listing.restaurantName ? 'Pick up at the restaurant counter' : methodLabel[listing.method];
 
 export function pickupArea(listing: Listing) {
   return [[listing.pickupCity, listing.pickupState].filter(Boolean).join(', '), listing.pickupZip].filter(Boolean).join(' ') || 'Pickup area unavailable';
 }
 
 export function allergenSummary(listing: Listing) {
-  if (listing.allergenStatus === 'unknown') return 'The host is unsure about allergens.';
-  return [...listing.allergenSelections, listing.allergens].filter(Boolean).join(' · ') || 'The host reported no known allergens.';
+  const source = listing.restaurantName ? 'The restaurant' : 'The host';
+  if (listing.allergenStatus === 'unknown') return `${source} is unsure about allergens.`;
+  return [...listing.allergenSelections, listing.allergens].filter(Boolean).join(' · ') || `${source} reported no known allergens.`;
 }
 
 export function pickupTime(listing: Pick<Listing, 'startsAt' | 'endsAt' | 'timeZone'>) {
@@ -118,6 +129,7 @@ const fieldLabels: Record<string, string> = {
   pickupStart: 'Pickup start', pickupEnd: 'Pickup end', method: 'Pickup method', notes: 'Pickup instructions',
   returnMethod: 'Pot return method', returnNotes: 'Pot return instructions', quantity: 'Total plates', limit: 'Limit per person',
   peopleServedPerPlate: 'People served per plate',
+  priceCents: 'Price per plate', restaurantName: 'Restaurant name',
 };
 
 export function showError(error: unknown) {

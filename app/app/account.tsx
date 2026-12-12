@@ -8,11 +8,13 @@ import { common } from '../src/theme';
 
 export default function AccountScreen() {
   const router = useRouter();
-  const { next, plate, quantity, edit } = useLocalSearchParams<{ next?: string; plate?: string; quantity?: string; edit?: string }>();
+  const { next, plate, quantity, edit, view, tab } = useLocalSearchParams<{ next?: string; plate?: string; quantity?: string; edit?: string; view?: string; tab?: string }>();
   const session = auth.useSession();
   const actor = session.data?.user.id;
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
+  const [accountType, setAccountType] = useState<'individual' | 'restaurant'>('individual');
+  const [restaurantName, setRestaurantName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [address, setAddress] = useState(emptyAddress);
@@ -36,9 +38,9 @@ export default function AccountScreen() {
   }, [actor, reload]);
 
   function continueTo() {
-    if (plate && /^[0-9a-f-]{36}$/i.test(plate)) router.replace({ pathname: '/plate/[id]', params: { id: plate, quantity } });
+    if (plate && /^[0-9a-f-]{36}$/i.test(plate)) router.replace({ pathname: '/plate/[id]', params: { id: plate, quantity, view } });
     else if (next === 'offer') router.replace({ pathname: '/offer', params: { id: edit } });
-    else if (next === 'activity') router.replace('/activity');
+    else if (next === 'activity') router.replace({ pathname: '/activity', params: { tab } });
     else router.replace('/');
   }
 
@@ -49,7 +51,9 @@ export default function AccountScreen() {
     try {
       const credentials = { email: email.trim().toLowerCase(), password };
       if (mode === 'register') {
-        await request('/register', { method: 'POST', body: JSON.stringify({ ...credentials, name, address }) });
+        await request('/register', { method: 'POST', body: JSON.stringify({
+          ...credentials, name, address, restaurantName: accountType === 'restaurant' ? restaurantName : undefined,
+        }) });
       }
       const result = await auth.signIn.email(credentials);
       if (result.error) throw new Error(result.error.message ?? 'Sign-in failed.');
@@ -83,6 +87,7 @@ export default function AccountScreen() {
       <Type variant="small">{session.data?.user.email ?? 'Sign in to reserve an iftar or offer a plate.'}</Type></View>
     {session.isPending ? <Loading /> : actor ? <>
       <Type variant="sub">{session.data?.user.name}</Type>
+      {profile?.restaurantName ? <IconLabel icon="storefront-outline">{profile.restaurantName} · Restaurant account</IconLabel> : null}
       {profile === undefined ? error ? <Button icon="refresh-outline" label="Reload address" tone="outline" onPress={() => { setError(''); setReload((value) => value + 1); }} /> : <Loading /> : null}
       {profile === null || (profile && editAddress) ? <>
         <IconLabel icon="location-outline" variant="sub">{profile ? 'Update your address' : 'Add your US address'}</IconLabel>
@@ -105,11 +110,18 @@ export default function AccountScreen() {
       }} />
     </> : <>
       <Segments options={[{ label: 'Sign in', value: 'login', icon: 'log-in-outline' }, { label: 'Create account', value: 'register', icon: 'person-add-outline' }]} value={mode} onChange={(value) => { setMode(value); setError(''); }} />
-      {mode === 'register' ? <Field icon="person-outline" label="Name" value={name} onChangeText={setName} autoComplete="name" /> : null}
+      {mode === 'register' ? <>
+        <Type variant="label">Account type</Type>
+        <Segments options={[{ label: 'Individual', value: 'individual', icon: 'person-outline' }, { label: 'Restaurant', value: 'restaurant', icon: 'storefront-outline' }]}
+          value={accountType} onChange={setAccountType} />
+        <Field icon="person-outline" label={accountType === 'restaurant' ? 'Your name' : 'Name'} value={name} onChangeText={setName} autoComplete="name" />
+        {accountType === 'restaurant' ? <Field icon="storefront-outline" label="Restaurant name" value={restaurantName} onChangeText={setRestaurantName}
+          autoComplete="organization" maxLength={100} /> : null}
+      </> : null}
       <Field icon="mail-outline" label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
       <Field icon="lock-closed-outline" label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
       {mode === 'register' ? <>
-        <IconLabel icon="location-outline" variant="sub">US street address</IconLabel>
+        <IconLabel icon="location-outline" variant="sub">{accountType === 'restaurant' ? 'Restaurant street address' : 'US street address'}</IconLabel>
         <AddressFields address={address} onChange={setAddress} />
         <Note icon="lock-closed-outline">A street address is required to offer or reserve plates. The US Census Geocoder checks the address, and your registration address stays private.</Note>
       </> : null}

@@ -2,10 +2,10 @@ import * as Crypto from 'expo-crypto';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { allergenSummary, ApiError, auth, methodLabel, pickupArea, pickupDay, pickupTime, request, returnLabel, showError, type DetailedListing } from '../../src/api';
+import { allergenSummary, ApiError, auth, pickupArea, pickupDay, pickupMethod, pickupTime, platePrice, request, returnLabel, showError, type BrowseView, type DetailedListing } from '../../src/api';
 import { PlatePhoto } from '../../src/components/plate-photo';
 import { PlateProgress } from '../../src/components/plate-progress';
-import { Button, Icon, IconLabel, Loading, Note, Type, type IconName } from '../../src/components/ui';
+import { Button, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../../src/components/ui';
 import { formatMealTitle } from '../../src/meal-title';
 import { c, common, font, glass } from '../../src/theme';
 import { FrostedView } from '../../src/components/frosted-view';
@@ -22,7 +22,7 @@ function DetailRow({ icon, title, detail, warning }: { icon: IconName; title: st
 }
 
 export default function PlateDetails() {
-  const { id, quantity: draftQuantity } = useLocalSearchParams<{ id: string; quantity?: string }>();
+  const { id, quantity: draftQuantity, view } = useLocalSearchParams<{ id: string; quantity?: string; view?: BrowseView }>();
   const router = useRouter();
   const session = auth.useSession();
   const [loaded, setLoaded] = useState<{ viewer?: string; plate: DetailedListing }>();
@@ -30,44 +30,67 @@ export default function PlateDetails() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const pending = useRef<{ quantity: number; key: string } | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [checkout, setCheckout] = useState<{ id: string; member: string; quantity: number; priceCents: number }>();
+  const pending = useRef<{ id: string; member: string; quantity: number; priceCents: number | null; key: string } | null>(null);
   const member = session.data?.user.id;
-  const plate = loaded?.viewer === member ? loaded?.plate ?? null : null;
+  const plate = loaded?.viewer === member && loaded?.plate.id === id ? loaded.plate : null;
+  const restaurant = Boolean(plate?.restaurantName);
+  const canSponsor = Boolean(plate?.maxSponsorable);
+  const preferredView = view ?? (!plate?.owner && !plate?.remaining && canSponsor ? 'sponsor' : 'pickup');
+  const sponsoring = restaurant && preferredView === 'sponsor' && (!plate?.owner || canSponsor);
+  const priceCents = sponsoring ? plate?.priceCents ?? null : null;
+  const maxQuantity = (sponsoring ? plate?.maxSponsorable : plate?.maxReservable) ?? 0;
+  const review = sponsoring && checkout?.id === id && checkout.member === member && checkout.priceCents === priceCents ? checkout : undefined;
 
   useFocusEffect(useCallback(() => {
     if (!id) return;
     const abort = new AbortController();
-    setError('');
     setLoading(true);
     void request<DetailedListing>(`/listings/${id}`, { signal: abort.signal })
-      .then((response) => setLoaded({ viewer: member, plate: response }))
+      .then((response) => { if (!abort.signal.aborted) setLoaded({ viewer: member, plate: response }); })
       .catch((err) => { if (!abort.signal.aborted) { setLoaded(undefined); setError(showError(err)); } })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [id, member]));
+  }, [id, member, refresh]));
 
-  async function reserve() {
+  async function submit() {
     if (busy || !plate) return;
+    const actionView = sponsoring ? 'sponsor' : 'pickup';
     if (!member) {
-      router.push({ pathname: '/account', params: { plate: id, quantity } });
+      router.push({ pathname: '/account', params: { plate: id, quantity, view: actionView } });
       return;
     }
-    const amount = Number(quantity);
-    if (!Number.isInteger(amount) || amount < 1 || amount > plate.maxReservable) {
-      setError(`Choose between 1 and ${plate.maxReservable} plates.`);
+    const amount = review?.quantity ?? Number(quantity);
+    if (!Number.isInteger(amount) || amount < 1 || amount > maxQuantity) {
+      setError(`Choose between 1 and ${maxQuantity} plates.`);
       return;
     }
-    if (pending.current?.quantity !== amount) pending.current = { quantity: amount, key: Crypto.randomUUID() };
+    if (priceCents !== null && !review) {
+      setError('');
+      setCheckout({ id, member, quantity: amount, priceCents });
+      return;
+    }
+    const previous = pending.current;
+    const requestKey = previous?.id === id && previous.member === member && previous.quantity === amount && previous.priceCents === priceCents
+      ? previous.key : Crypto.randomUUID();
+    pending.current = { id, member, quantity: amount, priceCents, key: requestKey };
     setBusy(true);
     setError('');
     try {
-      await request(`/listings/${id}/reservations`, { method: 'POST', body: JSON.stringify({ quantity: amount, requestKey: pending.current.key }) });
+      await request(`/listings/${id}/${sponsoring ? 'sponsorships' : 'reservations'}`, { method: 'POST', body: JSON.stringify({
+        quantity: amount, requestKey, ...(priceCents !== null ? { priceCents } : {}),
+      }) });
       pending.current = null;
-      router.replace({ pathname: '/activity', params: { reserved: String(amount) } });
+      setCheckout(undefined);
+      router.replace({ pathname: '/activity', params: sponsoring ? { tab: 'sponsorships', sponsored: String(amount) } : { reserved: String(amount) } });
     } catch (err) {
-      if (err instanceof ApiError && err.status < 500) pending.current = null;
-      if (err instanceof ApiError && (err.status === 401 || err.field === 'address')) router.push({ pathname: '/account', params: { plate: id, quantity } });
-      if (err instanceof ApiError && err.available !== undefined) setLoaded({ viewer: member, plate: { ...plate, maxReservable: err.available } });
+      if (err instanceof ApiError && err.status < 500) {
+        pending.current = null;
+        setCheckout(undefined);
+        if (err.status === 401 || err.field === 'address') router.push({ pathname: '/account', params: { plate: id, quantity, view: actionView } });
+        if (err.status === 409) setRefresh((value) => value + 1);
+      }
       setError(showError(err));
     } finally {
       setBusy(false);
@@ -82,41 +105,66 @@ export default function PlateDetails() {
     {plate.photo ? <PlatePhoto photo={plate.photo} surface={c.paper} style={s.photo} /> : null}
     <View>
       <Type variant="title">{formatMealTitle(plate.title)}</Type>
+      {plate.restaurantName ? <IconLabel icon="storefront-outline">{plate.restaurantName}</IconLabel> : null}
       {plate.description ? <Type>{plate.description}</Type> : null}
       <Type variant="small">Serves {servingCount} {servingCount === 1 ? 'person' : 'people'} per plate</Type>
     </View>
-    {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity} /> : null}
+    {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity}
+      sponsored={restaurant ? plate.sponsoredQuantity : undefined} toSponsor={plate.maxSponsorable} /> : null}
     <FrostedView style={s.detailGroup}>
       <DetailRow icon="location-outline" title={pickupArea(plate)} detail="Approximate pickup area" />
       <DetailRow icon="calendar-outline" title={pickupDay(plate)} detail={pickupTime(plate)} />
-      <DetailRow icon="bag-handle-outline" title={methodLabel[plate.method]} detail="Come during the posted pickup window." />
+      <DetailRow icon="bag-handle-outline" title={pickupMethod(plate)} detail="Come during the posted pickup window." />
       <DetailRow icon="leaf-outline" title="Allergen information" detail={allergenSummary(plate)}
-        warning="The host shares what they know. Cross-contact is possible. Consume at your own risk." />
-      <DetailRow icon="return-up-back-outline" title={plate.returnMethod ? 'Pot return required' : 'No pot return required'}
-        detail={plate.returnMethod ? returnLabel[plate.returnMethod] : undefined} />
+        warning="Cross-contact is possible. Consume at your own risk." />
+      {!restaurant ? <DetailRow icon="return-up-back-outline" title={plate.returnMethod ? 'Pot return required' : 'No pot return required'}
+        detail={plate.returnMethod ? returnLabel[plate.returnMethod] : undefined} /> : null}
     </FrostedView>
-    {plate.owner ? <>
+    {restaurant && (!plate.owner || plate.maxSponsorable > 0) ? <Segments options={[
+      { value: 'pickup', label: plate.owner ? 'Manage listing' : 'Free pickup', icon: 'bag-handle-outline' },
+      { value: 'sponsor', label: 'Donate plates', icon: 'heart-outline' },
+    ]} value={sponsoring ? 'sponsor' : 'pickup'} onChange={(value) => {
+      if (busy || value === (sponsoring ? 'sponsor' : 'pickup')) return;
+      setCheckout(undefined); setQuantity('1'); setError(''); router.setParams({ view: value });
+    }} /> : null}
+    {plate.owner && !sponsoring ? <>
+      {restaurant ? <Note icon="heart-outline">{plate.sponsoredQuantity} of {plate.quantity} plates sponsored.</Note> : null}
       {plate.privatePickup ? <Note icon="location-outline">{plate.privatePickup.address}{plate.privatePickup.notes ? ` · ${plate.privatePickup.notes}` : ''}</Note> : null}
       {plate.editing && plate.editing.mode !== 'closed' ? <Button icon="create-outline" label={plate.editing.mode === 'availability' ? 'Edit availability' : 'Edit listing'}
         onPress={() => router.push({ pathname: '/offer', params: { id: plate.id } })} /> : null}
       <Button icon="list-outline" label="Manage in My Listings" tone="outline" onPress={() => router.replace({ pathname: '/activity', params: { tab: 'listings' } })} />
     </> : <>
-      {plate.maxReservable > 0 ? <>
-        <View style={s.quantityHeader}><IconLabel icon="restaurant-outline" variant="sub">How many plates?</IconLabel><Type variant="small">{plate.remaining} available</Type></View>
-        {plate.limit ? <Type variant="small">This host allows up to {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
+      {review ? <FrostedView style={s.detailGroup}>
+        <IconLabel icon="heart-outline" variant="sub">Review donation</IconLabel>
+        <View style={s.quantityHeader}>
+          <Type>{review.quantity} {review.quantity === 1 ? 'plate' : 'plates'} at {platePrice(review.priceCents)} each</Type>
+          <Type variant="label">Total {platePrice(review.quantity * review.priceCents)}</Type>
+        </View>
+        <Note>Simulated payment. No money will be charged. These plates will become available for guests to reserve.</Note>
+        <Button label={busy ? 'Confirming…' : 'Confirm simulated donation'} icon="checkmark-outline" disabled={busy || loading} onPress={() => { void submit(); }} />
+        <Button label="Change quantity" tone="outline" disabled={busy} onPress={() => { setCheckout(undefined); setError(''); }} />
+      </FrostedView> : maxQuantity > 0 ? <>
+        <View style={s.quantityHeader}><IconLabel icon="restaurant-outline" variant="sub">{sponsoring ? 'How many plates to donate?' : 'How many plates?'}</IconLabel>
+          <Type variant="small">{sponsoring ? `${maxQuantity} to donate` : `${plate.remaining} available`}</Type></View>
+        {priceCents !== null ? <Type variant="label">{platePrice(priceCents)} per plate</Type> : null}
+        {!sponsoring && plate.limit ? <Type variant="small">Limit {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
         <View style={[common.row, { gap: 12 }]}>
           <View style={s.stepper}>
             <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={Number(quantity) <= 1} onPress={() => setQuantity(String(Math.max(1, Number(quantity || 1) - 1)))} style={s.step}><Icon name="remove" /></Pressable>
             <TextInput accessibilityLabel="Number of plates" keyboardType="number-pad" style={s.count} value={quantity}
               onChangeText={(value) => setQuantity(value.replace(/\D/g, '').slice(0, 10))} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={Number(quantity) >= plate.maxReservable} onPress={() => setQuantity(String(Math.min(plate.maxReservable, Number(quantity || 0) + 1)))} style={s.step}><Icon name="add" /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={Number(quantity) >= maxQuantity} onPress={() => setQuantity(String(Math.min(maxQuantity, Number(quantity || 0) + 1)))} style={s.step}><Icon name="add" /></Pressable>
           </View>
-          {plate.maxReservable > 1 ? <Pressable accessibilityRole="button" onPress={() => setQuantity(String(plate.maxReservable))}><Type variant="label" style={{ color: c.rust }}>{plate.maxReservable === plate.remaining ? 'Select all available' : 'Select your maximum'}</Type></Pressable> : null}
+          {maxQuantity > 1 ? <Pressable accessibilityRole="button" onPress={() => setQuantity(String(maxQuantity))}><Type variant="label" style={{ color: c.rust }}>{sponsoring || maxQuantity === plate.remaining ? 'Select all available' : 'Select your maximum'}</Type></Pressable> : null}
         </View>
-        <Note icon="lock-closed-outline">Your pickup address and any private instructions are revealed after you reserve.</Note>
-        <Button icon={member ? 'bookmark-outline' : 'log-in-outline'}
-          label={busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'} disabled={busy || loading || session.isPending} onPress={() => { void reserve(); }} />
-      </> : <Note>{plate.remaining && new Date(plate.endsAt) > new Date() ? 'You have reached the host’s reservation limit.' : 'This pickup is sold out or has closed.'}</Note>}
+        <Note icon={sponsoring ? 'heart-outline' : 'lock-closed-outline'}>{sponsoring ? 'Use simulated checkout to make these plates available for free pickup.' : 'You’ll see the pickup address and instructions after you reserve.'}</Note>
+        <Button icon={member ? sponsoring ? 'heart-outline' : 'bookmark-outline' : 'log-in-outline'}
+          label={sponsoring ? member ? 'Review donation' : 'Sign in to donate' : busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'}
+          disabled={busy || loading || session.isPending} onPress={() => { void submit(); }} />
+      </> : <Note>{plate.canceledAt || new Date(plate.endsAt) <= new Date() ? 'This listing has closed.'
+        : sponsoring ? 'All plates have been sponsored.'
+        : plate.remaining > 0 ? 'You have reached the reservation limit.'
+        : restaurant && plate.maxSponsorable > 0 ? 'No sponsored plates are available to reserve yet.' : 'All available plates have been reserved.'}</Note>}
     </>}
     {error ? <Note error>{error}</Note> : null}
   </ScrollView>;

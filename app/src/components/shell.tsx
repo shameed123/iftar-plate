@@ -4,21 +4,24 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
+import type { BrowseView } from '../api';
 import { common, c, font, glass } from '../theme';
 import { Geometry, GlassBackdrop } from './decor';
 import { FrostedView, GlassScene } from './frosted-view';
 import { art, Brand, Button, Icon, IconButton, IconLabel, Type, type IconName } from './ui';
 
 const tabs = [
-  { label: 'Browse', route: '/', icon: 'compass-outline', activeIcon: 'compass' },
+  { label: 'Browse', route: '/', view: 'pickup', icon: 'compass-outline', activeIcon: 'compass' },
   { label: 'Offer a Plate', route: '/offer', icon: 'add-circle-outline', activeIcon: 'add-circle' },
+  { label: 'Donate plates', route: '/', view: 'sponsor', icon: 'heart-outline', activeIcon: 'heart' },
   { label: 'Activity', route: '/activity', icon: 'calendar-outline', activeIcon: 'calendar' },
 ] as const;
 
 const howItWorks = [
-  { icon: 'compass-outline', title: 'Find a meal.', detail: 'Browse free homemade iftar plates by meal or neighborhood.' },
+  { icon: 'compass-outline', title: 'Find a meal.', detail: 'Browse free iftar plates from neighbors and restaurants.' },
   { icon: 'bag-check-outline', title: 'Reserve your plates.', detail: 'Choose how many you need. Your pickup details appear once you reserve.' },
   { icon: 'restaurant-outline', title: 'Share an extra plate.', detail: 'Set the pickup time and tell guests whether to ring the bell.' },
+  { icon: 'heart-outline', title: 'Sponsor a restaurant plate.', detail: 'Use simulated checkout to make a plate available for a guest to reserve.' },
 ] as const;
 
 function StoreControl({ title, icon, url }: { title: string; icon: IconName; url?: string }) {
@@ -35,12 +38,13 @@ function StoreControl({ title, icon, url }: { title: string; icon: IconName; url
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { id } = useGlobalSearchParams<{ id?: string }>();
+  const { id, view } = useGlobalSearchParams<{ id?: string; view?: BrowseView }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = Platform.OS === 'web' && width >= 940;
   const [info, setInfo] = useState(false);
   const selected = pathname === '/account' ? null : pathname.startsWith('/offer') ? '/offer' : pathname.startsWith('/activity') ? '/activity' : '/';
+  const browseView = view === 'sponsor' ? 'sponsor' : 'pickup';
   const heroWidth = Math.min(width * .42, 570);
   const heroText = Math.min(83, Math.floor(heroWidth / 6.6));
 
@@ -57,9 +61,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <View style={s.routes}>{children}</View>
       <FrostedView accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
         {tabs.map((tab) => {
-          const active = selected === tab.route;
-          return <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: active }}
-            onPress={() => { if (pathname !== tab.route || (tab.route === '/offer' && id)) router.replace(tab.route); }} style={s.tab}>
+          const active = selected === tab.route && (!('view' in tab) || tab.view === browseView);
+          function navigate() {
+            if ('view' in tab) {
+              if (pathname !== '/') router.replace({ pathname: '/', params: { view: tab.view } });
+              else if (!active) router.setParams({ view: tab.view });
+            } else if (pathname !== tab.route || (tab.route === '/offer' && id)) {
+              router.replace(tab.route);
+            }
+          }
+          return <Pressable key={tab.label} accessibilityRole="tab" aria-selected={active} accessibilityState={{ selected: active }}
+            onPress={navigate} style={s.tab}>
             <View style={[s.tabIcon, active && Platform.OS === 'web' && s.activeTabIcon]}>
               {active && Platform.OS !== 'web' ? <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 52 28"
                 pointerEvents="none" accessible={false} aria-hidden>
@@ -67,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Svg> : null}
               <Icon name={active ? tab.activeIcon : tab.icon} size={21} color={active ? c.rust : c.muted} />
             </View>
-            <Type style={[s.navLabel, active && s.activeNavLabel]}>{tab.label}</Type>
+            <Type style={[s.navLabel, width < 360 && s.navLabelCompact, active && s.activeNavLabel]}>{tab.label}</Type>
           </Pressable>;
         })}
       </FrostedView>
@@ -95,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Type variant="title" style={[s.headline, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An extra plate.</Type>
           <Type variant="title" style={[s.headline, s.headlineAccent, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An open table.</Type>
         </View>
-        <Type style={s.intro}>Share a homemade iftar with a neighbor, or find a plate to break your fast.</Type>
+        <Type style={s.intro}>Share a homemade iftar, sponsor a restaurant plate, or find a meal to break your fast.</Type>
         <View style={s.stores}>
           <StoreControl title="App Store" icon="logo-apple" url={process.env.EXPO_PUBLIC_APP_STORE_URL} />
           <StoreControl title="Google Play" icon="logo-google-playstore" url={process.env.EXPO_PUBLIC_GOOGLE_PLAY_URL} />
@@ -148,7 +160,8 @@ const s = StyleSheet.create({
   tab: { flex: 1, gap: 3, minHeight: 49, alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: 52, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   activeTabIcon: { ...glass.control, backgroundColor: glass.tint },
-  navLabel: { color: c.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 15 },
+  navLabel: { color: c.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 15, textAlign: 'center' },
+  navLabelCompact: { fontSize: 11 },
   activeNavLabel: { color: c.rust },
   modalBackdrop: { ...glass.frost, flex: 1, backgroundColor: glass.scrim, justifyContent: 'center', alignItems: 'center', padding: 20 },
   modal: { ...glass.dialog, width: '100%', maxWidth: 440, padding: 22, borderRadius: 20, gap: 14 },

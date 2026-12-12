@@ -5,6 +5,7 @@ import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, p
 import { AddressFields } from '../src/components/address-fields';
 import { DateTimeField } from '../src/components/date-time-field';
 import { FrostedView } from '../src/components/frosted-view';
+import { ScreenIntro } from '../src/components/screen-intro';
 import { Button, Field, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
 import { c, common, font, glass } from '../src/theme';
@@ -50,6 +51,7 @@ function pickupTimeSummary(day: string, start: string, end: string) {
 
 const initial = {
   title: '', description: '', allergens: '', allergenStatus: 'unknown' as 'known' | 'unknown', allergenSelections: [] as string[],
+  listingType: 'community' as 'community' | 'restaurant', price: '', selfSponsor: false,
   quantity: '4', peopleServedPerPlate: '1', limit: '', day: '', start: '17:45', end: '18:30', address: emptyAddress,
   method: 'door' as PickupMethod, notes: '', returnRequired: false, returnMethod: 'door' as PickupMethod, returnNotes: '',
 };
@@ -130,6 +132,8 @@ export default function OfferScreen() {
         setEditing(plate.editing);
         setForm({
           title: plate.title, description: plate.description,
+          listingType: plate.restaurantName ? 'restaurant' : 'community', price: plate.priceCents !== null ? (plate.priceCents / 100).toFixed(2) : '',
+          selfSponsor: false,
           allergens: plate.allergens, allergenStatus: plate.allergenStatus ?? (plate.allergens ? 'known' : 'unknown'),
           allergenSelections: plate.allergenSelections,
           quantity: String(plate.quantity), peopleServedPerPlate: String(plate.peopleServedPerPlate ?? 1),
@@ -157,6 +161,8 @@ export default function OfferScreen() {
   }, [actor, id, retry, target]);
 
   const availabilityOnly = editing?.mode === 'availability';
+  const restaurant = form.listingType === 'restaurant';
+  const selfSponsoredPublish = !id && restaurant && form.selfSponsor;
   function openListings() {
     router.replace({ pathname: '/activity', params: { tab: 'listings' } });
   }
@@ -187,11 +193,16 @@ export default function OfferScreen() {
     if (busy) return;
     setError(''); setReloadEdit(false); setBusy(true);
     try {
-      const { day, start, end, quantity, peopleServedPerPlate, limit, returnRequired, returnMethod, ...values } = form;
+      const { day, start, end, quantity, peopleServedPerPlate, limit, returnRequired, returnMethod, price, listingType, selfSponsor, ...values } = form;
       const stock = { quantity: Number(quantity), limit: limit ? Number(limit) : null };
       if (id && availabilityOnly) {
         await request(`/listings/${id}/availability`, { method: 'PUT', body: JSON.stringify(stock) });
       } else {
+        const priceCents = listingType === 'restaurant' ? Math.round(Number(price) * 100) : null;
+        if (priceCents !== null && (!/^\d{1,3}(?:\.\d{1,2})?$/.test(price) || priceCents < 1)) {
+          setError('Enter a price between $0.01 and $999.99 per plate.');
+          return;
+        }
         const servingCount = Number(peopleServedPerPlate);
         if (!/^\d+$/.test(peopleServedPerPlate) || servingCount < 1 || servingCount > 2147483647) {
           setError('People served per plate must be a positive whole number.');
@@ -200,12 +211,13 @@ export default function OfferScreen() {
         await request(id ? `/listings/${id}` : '/listings', {
           method: id ? 'PUT' : 'POST',
           body: JSON.stringify({
-            ...values, ...stock, peopleServedPerPlate: servingCount,
+            ...values, ...stock, priceCents, peopleServedPerPlate: servingCount,
+            ...(!id && listingType === 'restaurant' ? { selfSponsor } : {}),
             pickupStart: `${day}T${start}`, pickupEnd: `${day}T${end}`, returnMethod: returnRequired ? returnMethod : null,
           }),
         });
       }
-      router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : 'new' } });
+      router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : selfSponsoredPublish ? 'self-sponsored' : 'new' } });
     } catch (err) {
       setError(showError(err));
       if (err instanceof ApiError) {
@@ -239,18 +251,16 @@ export default function OfferScreen() {
   }} labels={methodLabel} />;
   const quantityFields = <View style={s.row}>
     <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
-      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for reservations and pickups.` : undefined} /></View>
+      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for ${restaurant ? 'sponsorships' : 'reservations and pickups'}.` : undefined} /></View>
     <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
       hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
   </View>;
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
-      <View>
-        <IconLabel icon={id ? 'create-outline' : 'restaurant-outline'} variant="title">
-          {availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}
-        </IconLabel>
-        <Type>{id && form.title ? formatMealTitle(form.title) : 'Share an iftar meal with your community.'}</Type>
-      </View>
+      <ScreenIntro title={availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}
+        description={id && form.title ? formatMealTitle(form.title) : profile?.restaurantName
+          ? 'Share a community meal or offer restaurant plates for sponsorship and pickup.'
+          : 'List a meal and set a pickup time so guests can reserve plates.'} />
       {!actor || requiresAddress ? <>
         <Note icon={actor ? 'location-outline' : 'log-in-outline'}>{actor ? 'Add your US address before offering plates.' : 'Sign in to publish a meal and manage your pickups.'}</Note>
         <Button icon={actor ? 'location-outline' : 'log-in-outline'} label={actor ? 'Add your address' : 'Sign in to offer plates'}
@@ -258,14 +268,28 @@ export default function OfferScreen() {
       </> : null}
       {actor && loadError ? <><Note error>{loadError}</Note><Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => setRetry((count) => count + 1)} /></> : null}
       {canEdit ? <>
+        {!id && profile?.restaurantName ? <>
+          <Type variant="label">Listing type</Type>
+          <Segments options={[{ value: 'community', label: 'Community plate', icon: 'restaurant-outline' }, { value: 'restaurant', label: 'Restaurant plate', icon: 'storefront-outline' }]}
+            value={form.listingType} onChange={(value) => change('listingType', value)} />
+          {restaurant ? <>
+            <Type variant="label">Who will sponsor these plates?</Type>
+            <Segments options={[{ value: 'donors', label: 'Find sponsors' }, { value: 'self', label: 'Sponsor them myself' }]}
+              value={form.selfSponsor ? 'self' : 'donors'} onChange={(value) => change('selfSponsor', value === 'self')} />
+            <Note>{form.selfSponsor ? 'Publishing sponsors all of these plates and opens them for free pickup. No money changes hands.'
+              : 'Guests can reserve plates as sponsors confirm simulated payments.'}</Note>
+          </> : null}
+        </> : null}
         {availabilityOnly ? <>
-          <Note>Meal, allergen, and pickup details are fixed after the first reservation. If those details change, cancel the listing and post a replacement.</Note>
+          <Note>{restaurant ? 'Price, meal, allergen, and pickup details are fixed after the first sponsorship.' : 'Meal, allergen, and pickup details are fixed after the first reservation.'} If those details change, cancel the listing and post a replacement.</Note>
           <View style={s.sectionBody}>{quantityFields}</View>
         </> : <OfferSection icon="restaurant-outline" title="Meal">
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
           <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
           <Field label="People served per plate" keyboardType="number-pad" maxLength={10}
             value={form.peopleServedPerPlate} onChangeText={(v) => change('peopleServedPerPlate', v)} />
+          {restaurant ? <Field label="Price per plate (USD)" placeholder="8.00" keyboardType="decimal-pad" maxLength={6}
+            value={form.price} onChangeText={(value) => change('price', value.replace(/[^\d.]/g, ''))} /> : null}
           {quantityFields}
         </OfferSection>}
         {availabilityOnly ? null : <>
@@ -287,16 +311,16 @@ export default function OfferScreen() {
                 {changingPickupTime ? timeFields : null}
               </PickupSummary>
             )}
-            {id ? <><IconLabel icon="hand-left-outline">Pickup method</IconLabel>{methodOptions}</> : (
+            {restaurant ? <IconLabel icon="bag-handle-outline">Pickup at the restaurant counter</IconLabel> : id ? <><IconLabel icon="hand-left-outline">Pickup method</IconLabel>{methodOptions}</> : (
               <PickupSummary ref={pickupMethodButton} icon="hand-left-outline" label="Pickup method" value={methodLabel[form.method]} expanded={changingPickupMethod}
                 onPress={() => setChangingPickupMethod((expanded) => !expanded)}>
                 {changingPickupMethod ? methodOptions : null}
               </PickupSummary>
             )}
-            <Field label="Pickup instructions (optional)" placeholder="e.g. Look for the labeled bag on the porch." maxLength={120}
+            <Field label="Pickup instructions (optional)" placeholder={restaurant ? 'e.g. Ask for your Iftar Plate reservation.' : 'e.g. Look for the labeled bag on the porch.'} maxLength={120}
               hint={`${form.notes.length}/120 characters`} value={form.notes} onChangeText={(v) => change('notes', v)} />
           </OfferSection>
-          <OfferSection icon="return-up-back-outline" title="Pot return">
+          {restaurant ? null : <OfferSection icon="return-up-back-outline" title="Pot return">
             <Type variant="label">Do guests need to return the empty pot?</Type>
             <Segments options={[{ value: 'no', label: 'No return', icon: 'remove-circle-outline' }, { value: 'yes', label: 'Return it', icon: 'return-up-back-outline' }]}
               value={form.returnRequired ? 'yes' : 'no'} onChange={(value) => change('returnRequired', value === 'yes')} />
@@ -307,7 +331,7 @@ export default function OfferScreen() {
                 hint={`${form.returnNotes.length}/120 characters`} value={form.returnNotes} onChangeText={(v) => change('returnNotes', v)} />
             </> : null}
             <Note icon="lock-closed-outline">Guests see your ZIP area before reserving. Pickup instructions are private. Guests who need to return a pot can still see the return address afterward.</Note>
-          </OfferSection>
+          </OfferSection>}
           <OfferSection icon="leaf-outline" title="Allergens">
             <Type variant="label">Do you know which allergens are present?</Type>
             <Segments options={[{ value: 'unknown', label: 'Unknown', icon: 'help-circle-outline' }, { value: 'known', label: 'Known', icon: 'checkmark-circle-outline' }]}
@@ -331,7 +355,8 @@ export default function OfferScreen() {
         </>}
         {error ? <Note error>{error}</Note> : null}
         <Button icon={id ? 'checkmark-outline' : 'megaphone-outline'}
-          label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : 'Publish listing'} disabled={busy} onPress={() => { void submit(); }} />
+          label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : selfSponsoredPublish ? 'Publish for free pickup' : 'Publish listing'}
+          disabled={busy} onPress={() => { void submit(); }} />
         {reloadEdit ? <Button icon="refresh-outline" label="Reload listing" tone="outline" onPress={() => setRetry((count) => count + 1)} /> : null}
       </> : null}
       {id && actor ? <Button icon="arrow-back-outline" label="Back to My Listings" tone="outline" onPress={openListings} /> : null}

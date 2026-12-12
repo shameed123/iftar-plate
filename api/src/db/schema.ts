@@ -20,6 +20,7 @@ export const profiles = pgTable('profile', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
   address: jsonb('address').$type<StreetAddress>().notNull(),
   timeZone: text('time_zone').notNull(),
+  restaurantName: text('restaurant_name'),
 });
 
 export const session = pgTable('session', {
@@ -68,6 +69,8 @@ export const neighborhoods = pgTable('neighborhood', {
 export const listings = pgTable('listing', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: text('owner_id').notNull().references(() => user.id),
+  restaurantName: text('restaurant_name'),
+  priceCents: integer('price_cents'),
   title: text('title').notNull(),
   description: text('description').notNull(),
   allergens: text('allergens').notNull(),
@@ -90,6 +93,7 @@ export const listings = pgTable('listing', {
   createdAt: createdAt(),
 }, (t) => [
   check('listing_quantity_positive', sql`${t.quantity} > 0`),
+  check('listing_restaurant_price_valid', sql`(${t.restaurantName} is null and ${t.priceCents} is null) or (${t.restaurantName} is not null and ${t.priceCents} is not null and ${t.priceCents} between 1 and 99999)`),
   check('listing_people_served_per_plate_positive', sql`${t.peopleServedPerPlate} > 0`),
   check('listing_limit_valid', sql`${t.limit} between 1 and ${t.quantity}`),
   check('listing_pickup_order', sql`${t.endsAt} > ${t.startsAt}`),
@@ -124,4 +128,19 @@ export const reservations = pgTable('reservation', {
   uniqueIndex('reservation_request').on(t.recipientId, t.requestKey),
   index('reservation_listing').on(t.listingId),
   index('reservation_recipient').on(t.recipientId),
+]);
+
+export const sponsorships = pgTable('sponsorship', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  listingId: uuid('listing_id').notNull().references(() => listings.id),
+  sponsorId: text('sponsor_id').notNull().references(() => user.id),
+  quantity: integer('quantity').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  requestKey: uuid('request_key').notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  check('sponsorship_quantity_positive', sql`${t.quantity} > 0`),
+  check('sponsorship_price_valid', sql`${t.priceCents} between 1 and 99999`),
+  uniqueIndex('sponsorship_request').on(t.sponsorId, t.requestKey),
+  index('sponsorship_listing').on(t.listingId),
 ]);

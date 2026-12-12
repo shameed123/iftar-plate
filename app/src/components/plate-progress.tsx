@@ -3,9 +3,12 @@ import { c, common, glass } from '../theme';
 import { FrostedView } from './frosted-view';
 import { Icon, Type } from './ui';
 
-export function PlateProgress({ offered, pickedUp }: { offered: number; pickedUp: number }) {
-  const left = offered - pickedUp;
-  const progress = pickedUp / offered;
+export function PlateProgress({ offered, pickedUp, sponsored, toSponsor = 0 }: {
+  offered: number; pickedUp: number; sponsored?: number; toSponsor?: number;
+}) {
+  const total = sponsored ?? offered;
+  const left = total - pickedUp;
+  const progress = total > 0 ? pickedUp / total : 0;
 
   return <FrostedView style={s.panel}>
     <View style={s.counts}>
@@ -30,15 +33,22 @@ export function PlateProgress({ offered, pickedUp }: { offered: number; pickedUp
         </View>
         <Type variant="small" style={s.label}>Left to pick up</Type>
       </View>
+      {toSponsor > 0 ? <View style={s.stat}>
+        <View style={s.tally}>
+          <Icon name="heart-outline" size={16} color={c.rust} />
+          <Type variant="sub" style={s.number}>{toSponsor}</Type>
+        </View>
+        <Type variant="small" style={s.label}>To sponsor</Type>
+      </View> : null}
     </View>
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Pickup progress"
       aria-valuemin={0}
-      aria-valuemax={offered}
+      aria-valuemax={total}
       aria-valuenow={pickedUp}
-      aria-valuetext={`${pickedUp} of ${offered} plates picked up`}
+      aria-valuetext={`${pickedUp} of ${total} ${sponsored === undefined ? '' : 'sponsored '}plates picked up${toSponsor > 0 ? `, ${toSponsor} available to sponsor` : ''}`}
       style={s.track}>
       <View style={[s.fill, { width: `${progress * 100}%` }]} />
     </View>

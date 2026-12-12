@@ -54,18 +54,22 @@ export async function verifyAddress(address: StreetAddress) {
 }
 
 export async function findProfile(userId: string) {
-  const [profile] = await db.select({ address: profiles.address, timeZone: profiles.timeZone }).from(profiles).where(eq(profiles.userId, userId));
+  const [profile] = await db.select({ address: profiles.address, timeZone: profiles.timeZone, restaurantName: profiles.restaurantName })
+    .from(profiles).where(eq(profiles.userId, userId));
   return profile ?? null;
 }
 
 export async function requireProfile(userId: string) {
   const profile = await findProfile(userId);
-  if (!profile) throw new RequestError(403, 'Add a valid US address to your account to offer or reserve plates.', undefined, 'address');
+  if (!profile) throw new RequestError(403, 'Add a valid US address to your account to continue.', undefined, 'address');
   return profile;
 }
 
-export async function storeAddress(userId: string, profile: Awaited<ReturnType<typeof verifyAddress>>) {
-  await db.insert(profiles).values({ userId, ...profile }).onConflictDoUpdate({ target: profiles.userId, set: profile });
+export async function storeAddress(userId: string, addressProfile: Awaited<ReturnType<typeof verifyAddress>>, restaurantName?: string) {
+  const [profile] = await db.insert(profiles).values({ userId, ...addressProfile, restaurantName })
+    .onConflictDoUpdate({ target: profiles.userId, set: addressProfile })
+    .returning({ address: profiles.address, timeZone: profiles.timeZone, restaurantName: profiles.restaurantName });
+  return profile;
 }
 
 export function pickupInstant(value: string, timeZone: string, field: 'pickupStart' | 'pickupEnd') {
