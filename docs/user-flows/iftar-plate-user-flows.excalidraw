@@ -1,0 +1,1441 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "excalidraw-cli",
+  "elements": [
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-panel",
+      "type": "rectangle",
+      "x": 0,
+      "y": 0,
+      "width": 1100,
+      "height": 700,
+      "backgroundColor": "#FAF4EA",
+      "strokeColor": "#E5CDB2",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 22
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-title",
+      "type": "text",
+      "x": 44,
+      "y": 27,
+      "width": 1012,
+      "height": 50,
+      "text": "Household donates a home-cooked plate",
+      "originalText": "Household donates a home-cooked plate",
+      "fontSize": 40,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-subtitle",
+      "type": "text",
+      "x": 44,
+      "y": 80,
+      "width": 1012,
+      "height": 28.75,
+      "text": "Home-cooked plates are ready to reserve as soon as the household lists them.",
+      "originalText": "Home-cooked plates are ready to reserve as soon as the household lists them.",
+      "fontSize": 23,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-dividing-line",
+      "type": "line",
+      "x": 44,
+      "y": 117,
+      "width": 1012,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1012,
+          0
+        ]
+      ],
+      "strokeColor": "#E5CDB2",
+      "strokeWidth": 1,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": null
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-list-to-browse",
+      "type": "arrow",
+      "x": 550,
+      "y": 245,
+      "width": 0,
+      "height": 29,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          29
+        ]
+      ],
+      "strokeColor": "#983B21",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-browse-to-pickup",
+      "type": "arrow",
+      "x": 550,
+      "y": 381,
+      "width": 0,
+      "height": 34,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ],
+      "strokeColor": "#32502F",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "dashed",
+      "fillStyle": "solid",
+      "id": "home-cancel-path",
+      "type": "arrow",
+      "x": 550,
+      "y": 399,
+      "width": 268,
+      "height": 154,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -268,
+          0
+        ],
+        [
+          -268,
+          154
+        ]
+      ],
+      "strokeColor": "#88473A",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "dashed",
+      "fillStyle": "solid",
+      "id": "home-expire-path",
+      "type": "arrow",
+      "x": 550,
+      "y": 399,
+      "width": 268,
+      "height": 154,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          268,
+          0
+        ],
+        [
+          268,
+          154
+        ]
+      ],
+      "strokeColor": "#71501D",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-offer-box",
+      "type": "rectangle",
+      "x": 224,
+      "y": 144,
+      "width": 652,
+      "height": 95,
+      "backgroundColor": "#FCE3CE",
+      "strokeColor": "#DEAE85",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-offer-heading",
+      "type": "text",
+      "x": 243,
+      "y": 157,
+      "width": 614,
+      "height": 35,
+      "text": "Household lists Iftar plates",
+      "originalText": "Household lists Iftar plates",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-offer-body",
+      "type": "text",
+      "x": 243,
+      "y": 194,
+      "width": 614,
+      "height": 25,
+      "text": "Post the meal and choose a pickup window.",
+      "originalText": "Post the meal and choose a pickup window.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-browse-box",
+      "type": "rectangle",
+      "x": 224,
+      "y": 281,
+      "width": 652,
+      "height": 94,
+      "backgroundColor": "#E1EDF1",
+      "strokeColor": "#B0C4CB",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-browse-heading",
+      "type": "text",
+      "x": 243,
+      "y": 294,
+      "width": 614,
+      "height": 35,
+      "text": "Guest browses and reserves",
+      "originalText": "Guest browses and reserves",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-browse-body",
+      "type": "text",
+      "x": 243,
+      "y": 331,
+      "width": 614,
+      "height": 25,
+      "text": "Find a plate in Browse and reserve it for free.",
+      "originalText": "Find a plate in Browse and reserve it for free.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-pickup-box",
+      "type": "rectangle",
+      "x": 320,
+      "y": 422,
+      "width": 460,
+      "height": 112,
+      "backgroundColor": "#DEEAD6",
+      "strokeColor": "#A9BB9F",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-pickup-heading",
+      "type": "text",
+      "x": 339,
+      "y": 435,
+      "width": 422,
+      "height": 35,
+      "text": "Guests pick up the meal",
+      "originalText": "Guests pick up the meal",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-pickup-body",
+      "type": "text",
+      "x": 339,
+      "y": 472,
+      "width": 422,
+      "height": 50,
+      "text": "Get the address in My Pickups.\nThe host confirms pickup.",
+      "originalText": "Get the address in My Pickups.\nThe host confirms pickup.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-cancel-box",
+      "type": "rectangle",
+      "x": 44,
+      "y": 560,
+      "width": 476,
+      "height": 116,
+      "backgroundColor": "#F5E4DF",
+      "strokeColor": "#D6B7AA",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-cancel-heading",
+      "type": "text",
+      "x": 63,
+      "y": 573,
+      "width": 438,
+      "height": 35,
+      "text": "Household cancels plates",
+      "originalText": "Household cancels plates",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-cancel-body",
+      "type": "text",
+      "x": 63,
+      "y": 610,
+      "width": 438,
+      "height": 50,
+      "text": "Canceling the listing also cancels\npending reservations.",
+      "originalText": "Canceling the listing also cancels\npending reservations.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-expire-box",
+      "type": "rectangle",
+      "x": 580,
+      "y": 560,
+      "width": 476,
+      "height": 116,
+      "backgroundColor": "#F9EAC3",
+      "strokeColor": "#D3BB81",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-expire-heading",
+      "type": "text",
+      "x": 599,
+      "y": 573,
+      "width": 438,
+      "height": 35,
+      "text": "Plate is expired",
+      "originalText": "Plate is expired",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "home"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "home-expire-body",
+      "type": "text",
+      "x": 599,
+      "y": 610,
+      "width": 438,
+      "height": 50,
+      "text": "The pickup window ends before\nthe guest collects the meal.",
+      "originalText": "The pickup window ends before\nthe guest collects the meal.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-panel",
+      "type": "rectangle",
+      "x": 0,
+      "y": 748,
+      "width": 1100,
+      "height": 877,
+      "backgroundColor": "#FAF4EA",
+      "strokeColor": "#E5CDB2",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 22
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-title",
+      "type": "text",
+      "x": 44,
+      "y": 775,
+      "width": 1012,
+      "height": 50,
+      "text": "Restaurant donates Iftar plates",
+      "originalText": "Restaurant donates Iftar plates",
+      "fontSize": 40,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-subtitle",
+      "type": "text",
+      "x": 44,
+      "y": 828,
+      "width": 1012,
+      "height": 28.75,
+      "text": "Restaurants can donate a batch themselves or let others donate plates.",
+      "originalText": "Restaurants can donate a batch themselves or let others donate plates.",
+      "fontSize": 23,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-dividing-line",
+      "type": "line",
+      "x": 44,
+      "y": 865,
+      "width": 1012,
+      "height": 0,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1012,
+          0
+        ]
+      ],
+      "strokeColor": "#E5CDB2",
+      "strokeWidth": 1,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": null
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-publication-choice",
+      "type": "line",
+      "x": 550,
+      "y": 989,
+      "width": 0,
+      "height": 19,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          19
+        ]
+      ],
+      "strokeColor": "#983B21",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": null
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-path",
+      "type": "arrow",
+      "x": 550,
+      "y": 1008,
+      "width": 268,
+      "height": 21,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -268,
+          0
+        ],
+        [
+          -268,
+          21
+        ]
+      ],
+      "strokeColor": "#983B21",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-community-path",
+      "type": "arrow",
+      "x": 550,
+      "y": 1008,
+      "width": 268,
+      "height": 21,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          268,
+          0
+        ],
+        [
+          268,
+          21
+        ]
+      ],
+      "strokeColor": "#624779",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-accept-to-donor",
+      "type": "arrow",
+      "x": 818,
+      "y": 1183,
+      "width": 0,
+      "height": 29,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          29
+        ]
+      ],
+      "strokeColor": "#624779",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-to-browse",
+      "type": "line",
+      "x": 282,
+      "y": 1183,
+      "width": 268,
+      "height": 174,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          174
+        ],
+        [
+          268,
+          174
+        ]
+      ],
+      "strokeColor": "#32502F",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": null
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-donor-to-browse",
+      "type": "line",
+      "x": 818,
+      "y": 1339,
+      "width": 268,
+      "height": 18,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          18
+        ],
+        [
+          -268,
+          18
+        ]
+      ],
+      "strokeColor": "#32502F",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": null
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-browse-merge",
+      "type": "arrow",
+      "x": 550,
+      "y": 1357,
+      "width": 0,
+      "height": 23,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          23
+        ]
+      ],
+      "strokeColor": "#32502F",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-browse-to-guest",
+      "type": "arrow",
+      "x": 550,
+      "y": 1478,
+      "width": 0,
+      "height": 24,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          24
+        ]
+      ],
+      "strokeColor": "#32502F",
+      "strokeWidth": 2,
+      "roundness": null,
+      "startArrowhead": null,
+      "endArrowhead": "triangle"
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-post-box",
+      "type": "rectangle",
+      "x": 235,
+      "y": 892,
+      "width": 630,
+      "height": 91,
+      "backgroundColor": "#FCE3CE",
+      "strokeColor": "#DEAE85",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-post-heading",
+      "type": "text",
+      "x": 254,
+      "y": 905,
+      "width": 592,
+      "height": 35,
+      "text": "Restaurant lists Iftar plates",
+      "originalText": "Restaurant lists Iftar plates",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-post-body",
+      "type": "text",
+      "x": 254,
+      "y": 942,
+      "width": 592,
+      "height": 25,
+      "text": "Set the quantity, price per plate, and pickup window.",
+      "originalText": "Set the quantity, price per plate, and pickup window.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-box",
+      "type": "rectangle",
+      "x": 44,
+      "y": 1036,
+      "width": 476,
+      "height": 141,
+      "backgroundColor": "#F9EAC3",
+      "strokeColor": "#D3BB81",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-role",
+      "type": "text",
+      "x": 63,
+      "y": 1050,
+      "width": 438,
+      "height": 20,
+      "text": "RESTAURANT",
+      "originalText": "RESTAURANT",
+      "fontSize": 16,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#71501D",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-heading",
+      "type": "text",
+      "x": 63,
+      "y": 1074,
+      "width": 438,
+      "height": 35,
+      "text": "Restaurant Donates",
+      "originalText": "Restaurant Donates",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-self-body",
+      "type": "text",
+      "x": 63,
+      "y": 1111,
+      "width": 438,
+      "height": 50,
+      "text": "The whole batch becomes available\nfor free reservation when published.",
+      "originalText": "The whole batch becomes available\nfor free reservation when published.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-community-box",
+      "type": "rectangle",
+      "x": 580,
+      "y": 1036,
+      "width": 476,
+      "height": 141,
+      "backgroundColor": "#EDE5F4",
+      "strokeColor": "#C8B8D9",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-community-role",
+      "type": "text",
+      "x": 599,
+      "y": 1050,
+      "width": 438,
+      "height": 20,
+      "text": "RESTAURANT",
+      "originalText": "RESTAURANT",
+      "fontSize": 16,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#624779",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-community-heading",
+      "type": "text",
+      "x": 599,
+      "y": 1074,
+      "width": 438,
+      "height": 35,
+      "text": "Accept donations",
+      "originalText": "Accept donations",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-community-body",
+      "type": "text",
+      "x": 599,
+      "y": 1111,
+      "width": 438,
+      "height": 50,
+      "text": "Plates are listed in Donate a Plate\nfor someone to donate.",
+      "originalText": "Plates are listed in Donate a Plate\nfor someone to donate.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-donor-box",
+      "type": "rectangle",
+      "x": 580,
+      "y": 1218,
+      "width": 476,
+      "height": 115,
+      "backgroundColor": "#E1EDF1",
+      "strokeColor": "#B0C4CB",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-donor-heading",
+      "type": "text",
+      "x": 599,
+      "y": 1231,
+      "width": 438,
+      "height": 35,
+      "text": "A donor buys plates",
+      "originalText": "A donor buys plates",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-donor-body",
+      "type": "text",
+      "x": 599,
+      "y": 1268,
+      "width": 438,
+      "height": 50,
+      "text": "Choose a quantity in Donate a Plate.\nCheckout is simulated.",
+      "originalText": "Choose a quantity in Donate a Plate.\nCheckout is simulated.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "left",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-available-box",
+      "type": "rectangle",
+      "x": 164,
+      "y": 1387,
+      "width": 772,
+      "height": 85,
+      "backgroundColor": "#E1EDF1",
+      "strokeColor": "#B0C4CB",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-available-heading",
+      "type": "text",
+      "x": 183,
+      "y": 1400,
+      "width": 734,
+      "height": 35,
+      "text": "Donated plates appear in Browse",
+      "originalText": "Donated plates appear in Browse",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-available-body",
+      "type": "text",
+      "x": 183,
+      "y": 1437,
+      "width": 734,
+      "height": 25,
+      "text": "Only donated restaurant plates are available to reserve.",
+      "originalText": "Only donated restaurant plates are available to reserve.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-guest-box",
+      "type": "rectangle",
+      "x": 164,
+      "y": 1509,
+      "width": 772,
+      "height": 92,
+      "backgroundColor": "#DEEAD6",
+      "strokeColor": "#A9BB9F",
+      "strokeWidth": 1,
+      "roundness": {
+        "type": 3,
+        "value": 16
+      }
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-guest-heading",
+      "type": "text",
+      "x": 183,
+      "y": 1522,
+      "width": 734,
+      "height": 35,
+      "text": "A guest reserves and picks up a plate",
+      "originalText": "A guest reserves and picks up a plate",
+      "fontSize": 28,
+      "fontFamily": 7,
+      "lineHeight": 1.25,
+      "strokeColor": "#2D1B13",
+      "textAlign": "center",
+      "autoResize": false
+    },
+    {
+      "angle": 0,
+      "opacity": 100,
+      "roughness": 0,
+      "groupIds": [
+        "restaurant"
+      ],
+      "strokeStyle": "solid",
+      "fillStyle": "solid",
+      "id": "restaurant-guest-body",
+      "type": "text",
+      "x": 183,
+      "y": 1559,
+      "width": 734,
+      "height": 25,
+      "text": "Reserve for free and collect the meal at the restaurant counter.",
+      "originalText": "Reserve for free and collect the meal at the restaurant counter.",
+      "fontSize": 20,
+      "fontFamily": 6,
+      "lineHeight": 1.25,
+      "strokeColor": "#604D40",
+      "textAlign": "center",
+      "autoResize": false
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#ffffff",
+    "gridSize": null
+  },
+  "files": {}
+}

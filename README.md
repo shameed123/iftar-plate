@@ -21,6 +21,32 @@ When someone reserves a meal, the API locks the listing while it checks remainin
 
 [Editable Excalidraw diagram](docs/architecture/iftar-plate.excalidraw)
 
+## How it works (Use case scenarios)
+
+### Share a home-cooked iftar plate
+
+The household packs an extra portion and lists it in Iftar Plate. A guest finds it in Browse, reserves it for free, and picks it up at the doorstep.
+
+![Nine-panel storybook comic showing a household cooking, packing, and listing a plate, then a guest reserving it, collecting it on the front porch, and enjoying iftar.](docs/user-flows/home-cooked-iftar-storybook.png)
+
+### Donate restaurant iftar plates
+
+A restaurant can donate its batch or list plates for others to donate. A guest finds a donated plate in Browse, reserves it for free, and collects it at the restaurant counter.
+
+![Nine-panel storybook comic showing a restaurant preparing and listing meals, both ways to donate plates, and a guest reserving a plate, collecting it at the counter, and enjoying iftar.](docs/user-flows/restaurant-iftar-storybook.png)
+
+## How it works (Flowcharts)
+
+### Home-cooked plate flow
+
+![A household lists Iftar plates. A guest browses, reserves a free plate, and picks up the meal. The household can cancel the listing, or the plate can expire when the pickup window closes.](docs/user-flows/share-and-pick-up.png)
+
+### Restaurant donation flow
+
+![A restaurant donates its own batch or accepts donations from others. Donated plates appear in Browse. A guest then reserves a free plate and picks it up at the restaurant counter.](docs/user-flows/donate-restaurant-plates.png)
+
+See the [editable flow charts](docs/user-flows/iftar-plate-user-flows.excalidraw).
+
 ## Run Iftar Plate
 
 For local development, demo and production setup, or Expo Go, see the [startup guide](README-STARTUP.md).
