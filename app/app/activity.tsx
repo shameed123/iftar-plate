@@ -25,7 +25,7 @@ function PlateSummary({ listing, label, status }: { listing: Listing; label: str
       {listing.restaurantName ? <IconLabel icon="storefront-outline" variant="small">{listing.restaurantName}</IconLabel> : null}
       <IconLabel icon="location-outline" variant="small">{pickupArea(listing)}</IconLabel>
       <IconLabel icon="calendar-outline" variant="small">{pickupDay(listing)} · {pickupTime(listing)}</IconLabel>
-      <IconLabel icon={status ? statusIcons[status] : label === 'Sponsored' ? 'heart-outline' : label === 'Open' ? 'ellipse-outline' : 'lock-closed-outline'}
+      <IconLabel icon={status ? statusIcons[status] : label === 'Donated' ? 'heart-outline' : label === 'Open' ? 'ellipse-outline' : 'lock-closed-outline'}
         variant="small" color={color} textStyle={{ color }} style={[s.status, status === 'canceled' && s.canceledBadge]}>{label}</IconLabel>
     </View>
   </View>;
@@ -33,8 +33,9 @@ function PlateSummary({ listing, label, status }: { listing: Listing; label: str
 
 export default function ActivityScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string; reserved?: string; published?: string; sponsored?: string }>();
-  const tab = params.tab === 'listings' || params.tab === 'sponsorships' ? params.tab : 'pickups';
+  const params = useLocalSearchParams<{ tab?: string; reserved?: string; published?: string; donated?: string; sponsored?: string }>();
+  const tab = params.tab === 'listings' ? 'listings' : params.tab === 'donations' || params.tab === 'sponsorships' ? 'donations' : 'pickups';
+  const donated = params.donated ?? params.sponsored;
   const [canceledFor, setCanceledFor] = useState<string>();
   const [loaded, setLoaded] = useState<{ actor: string; activity: ActivityData }>();
   const [error, setError] = useState('');
@@ -77,12 +78,12 @@ export default function ActivityScreen() {
     {session.isPending ? <Loading /> : null}
     {!session.isPending && !actor ? <><Note icon="log-in-outline">Sign in to see your activity.</Note><Button icon="log-in-outline" label="Sign in" onPress={() => router.push({ pathname: '/account', params: { next: 'activity', tab } })} /></> : null}
     {actor ? <>
-      <Segments options={[{ value: 'pickups', label: 'My Pickups' }, { value: 'listings', label: 'My Listings' }, { value: 'sponsorships', label: 'Sponsorships' }]}
+      <Segments options={[{ value: 'pickups', label: 'My Pickups' }, { value: 'listings', label: 'My Listings' }, { value: 'donations', label: 'My Donations' }]}
         value={tab} onChange={(value) => router.setParams({ tab: value })} />
       {params.reserved && tab === 'pickups' ? <Note icon="checkmark-circle-outline">{params.reserved} {params.reserved === '1' ? 'plate' : 'plates'} reserved. Your pickup details are below.</Note> : null}
       {params.published && tab === 'listings' ? <Note icon="checkmark-circle-outline">{params.published === 'updated' ? 'Your changes are saved.'
-        : params.published === 'self-sponsored' ? 'Your plates are sponsored and available for free pickup.' : 'Your listing is live.'}</Note> : null}
-      {params.sponsored && tab === 'sponsorships' ? <Note icon="checkmark-circle-outline">{params.sponsored} {params.sponsored === '1' ? 'plate sponsored. Guests can now reserve it.' : 'plates sponsored. Guests can now reserve them.'}</Note> : null}
+        : params.published === 'donated' || params.published === 'self-sponsored' ? 'Your donation is recorded. Guests can now reserve your plates.' : 'Your listing is live.'}</Note> : null}
+      {donated && tab === 'donations' ? <Note icon="checkmark-circle-outline">{donated} {donated === '1' ? 'plate donated. Guests can now reserve it.' : 'plates donated. Guests can now reserve them.'}</Note> : null}
       {error ? <Note error>{error}</Note> : null}
       {!data && !error ? <Loading /> : null}
       {!data && error ? <Button icon="refresh-outline" label="Try again" tone="outline" onPress={() => { setError(''); setRefresh((value) => value + 1); }} /> : null}
@@ -109,27 +110,32 @@ export default function ActivityScreen() {
             onPress={() => setConfirm({ title: 'Cancel reservation?', body: 'These plates will be released for someone else to reserve.', action: `/reservations/${pickup.id}/cancel` })} /> : null}
         </FrostedView>) : <><Note icon="bag-handle-outline">{hasCanceled ? 'No pickups to show.' : 'You don’t have any pickups yet.'}</Note><Button icon="compass-outline" label="Find an iftar" onPress={() => router.replace('/')} /></>}
       </> : null}
-      {data && tab === 'sponsorships' ? data.sponsorships.length ? data.sponsorships.map((sponsorship) => {
-        const { listing, quantity, priceCents } = sponsorship;
+      {data && tab === 'donations' ? data.sponsorships.length ? data.sponsorships.map(({ id, listing, quantity, priceCents }) => {
         const status = listing.canceledAt ? 'canceled' : undefined;
-        return <FrostedView key={sponsorship.id} style={s.card}>
-          <PlateSummary listing={listing} label={status ? 'Canceled' : 'Sponsored'} status={status} />
+        return <FrostedView key={id} style={s.card}>
+          <PlateSummary listing={listing} label={status ? 'Canceled' : 'Donated'} status={status} />
           <View style={s.section}>
             <IconLabel icon="heart-outline">{quantity} {quantity === 1 ? 'plate' : 'plates'}</IconLabel>
-            <Type>{platePrice(quantity * priceCents)} simulated total</Type>
+            <Type>Total {platePrice(quantity * priceCents)}</Type>
           </View>
         </FrostedView>;
-      }) : <><Note icon="heart-outline">You haven’t sponsored any plates yet.</Note><Button icon="heart-outline" label="Find plates to donate"
-        onPress={() => router.replace({ pathname: '/', params: { view: 'sponsor' } })} /></> : null}
+      }) : <><Note icon="heart-outline">You haven’t donated any plates yet.</Note><Button icon="heart-outline" label="Find plates to donate"
+        onPress={() => router.replace({ pathname: '/', params: { view: 'donate' } })} /></> : null}
       {data && tab === 'listings' ? data.listings.length ? data.listings.map((listing) => {
         const active = !listing.canceledAt && new Date(listing.endsAt) > new Date();
-        const pickedUp = listing.reservations.reduce((total, item) => item.status === 'picked_up' ? total + item.quantity : total, 0);
+        let pickedUp = 0;
+        let pendingPickup = 0;
+        for (const reservation of listing.reservations) {
+          if (reservation.status === 'picked_up') pickedUp += reservation.quantity;
+          else if (active && reservation.status === 'reserved') pendingPickup += reservation.quantity;
+        }
         return <FrostedView key={listing.id} style={s.card}>
           <PlateSummary listing={listing} label={listing.canceledAt ? 'Canceled' : active ? 'Open' : 'Closed'} status={listing.canceledAt ? 'canceled' : undefined} />
-          <PlateProgress offered={listing.quantity} pickedUp={pickedUp} sponsored={listing.restaurantName ? listing.sponsoredQuantity : undefined}
-            toSponsor={active && listing.restaurantName ? listing.quantity - listing.sponsoredQuantity : 0} />
+          <PlateProgress offered={listing.quantity} pickedUp={pickedUp} pendingPickup={pendingPickup} active={active}
+            donated={listing.restaurantName ? listing.sponsoredQuantity : undefined}
+            toDonate={active && listing.restaurantName ? listing.quantity - listing.sponsoredQuantity : 0} />
           {listing.restaurantName ? <View style={s.section}>
-            <IconLabel icon="heart-outline">{listing.sponsoredQuantity} of {listing.quantity} sponsored</IconLabel>
+            <IconLabel icon="heart-outline">{listing.sponsoredQuantity} of {listing.quantity} donated</IconLabel>
             {listing.priceCents !== null ? <Type variant="small">{platePrice(listing.priceCents)} per plate</Type> : null}
           </View> : null}
           {listing.reservations.map((item) => <View key={item.id} style={s.reservation}>
@@ -143,7 +149,7 @@ export default function ActivityScreen() {
           {active ? <View style={s.actions}>
             <Button tone="outline" icon="create-outline" label={listing.reservations.length || listing.sponsoredQuantity > 0 ? 'Edit availability' : 'Edit listing'} onPress={() => router.push({ pathname: '/offer', params: { id: listing.id } })} />
             <Button tone="outline" icon="close-circle-outline" label="Cancel listing" disabled={busy} onPress={() => setConfirm({ title: 'Cancel listing?', body: listing.sponsoredQuantity > 0
-              ? 'This closes the listing, cancels active reservations, and marks the sponsorships as canceled.'
+              ? 'This closes the listing, cancels active reservations, and marks the donations as canceled.'
               : 'This closes the listing and cancels all active reservations.', action: `/listings/${listing.id}/cancel` })} />
           </View> : null}
         </FrostedView>;

@@ -2,7 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { allergenSummary, ApiError, auth, pickupArea, pickupDay, pickupMethod, pickupTime, platePrice, request, returnLabel, showError, type BrowseView, type DetailedListing } from '../../src/api';
+import { allergenSummary, ApiError, auth, browseView, pickupArea, pickupDay, pickupMethod, pickupTime, platePrice, request, returnLabel, showError, type DetailedListing } from '../../src/api';
 import { PlatePhoto } from '../../src/components/plate-photo';
 import { PlateProgress } from '../../src/components/plate-progress';
 import { Button, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../../src/components/ui';
@@ -22,11 +22,11 @@ function DetailRow({ icon, title, detail, warning }: { icon: IconName; title: st
 }
 
 export default function PlateDetails() {
-  const { id, quantity: draftQuantity, view } = useLocalSearchParams<{ id: string; quantity?: string; view?: BrowseView }>();
+  const { id, quantity: draftQuantity, view } = useLocalSearchParams<{ id: string; quantity?: string; view?: string }>();
   const router = useRouter();
   const session = auth.useSession();
   const [loaded, setLoaded] = useState<{ viewer?: string; plate: DetailedListing }>();
-  const [quantity, setQuantity] = useState(() => draftQuantity && /^\d{1,10}$/.test(draftQuantity) ? draftQuantity : '1');
+  const [quantityOverride, setQuantity] = useState<string>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -36,12 +36,16 @@ export default function PlateDetails() {
   const member = session.data?.user.id;
   const plate = loaded?.viewer === member && loaded?.plate.id === id ? loaded.plate : null;
   const restaurant = Boolean(plate?.restaurantName);
-  const canSponsor = Boolean(plate?.maxSponsorable);
-  const preferredView = view ?? (!plate?.owner && !plate?.remaining && canSponsor ? 'sponsor' : 'pickup');
-  const sponsoring = restaurant && preferredView === 'sponsor' && (!plate?.owner || canSponsor);
-  const priceCents = sponsoring ? plate?.priceCents ?? null : null;
-  const maxQuantity = (sponsoring ? plate?.maxSponsorable : plate?.maxReservable) ?? 0;
-  const review = sponsoring && checkout?.id === id && checkout.member === member && checkout.priceCents === priceCents ? checkout : undefined;
+  const canDonate = Boolean(plate?.maxSponsorable);
+  const preferredView = view ? browseView(view) : !plate?.owner && !plate?.remaining && canDonate ? 'donate' : 'pickup';
+  const donating = restaurant && preferredView === 'donate' && (!plate?.owner || canDonate);
+  const priceCents = donating ? plate?.priceCents ?? null : null;
+  const maxQuantity = (donating ? plate?.maxSponsorable : plate?.maxReservable) ?? 0;
+  const selectedQuantity = quantityOverride ?? (draftQuantity && /^\d{1,10}$/.test(draftQuantity) ? draftQuantity : undefined);
+  const quantity = selectedQuantity ?? (donating ? String(maxQuantity) : '1');
+  const amountSelected = Number(quantity);
+  const validQuantity = Number.isInteger(amountSelected) && amountSelected >= 1 && amountSelected <= maxQuantity;
+  const review = donating && checkout?.id === id && checkout.member === member && checkout.priceCents === priceCents ? checkout : undefined;
 
   useFocusEffect(useCallback(() => {
     if (!id) return;
@@ -56,12 +60,12 @@ export default function PlateDetails() {
 
   async function submit() {
     if (busy || !plate) return;
-    const actionView = sponsoring ? 'sponsor' : 'pickup';
+    const actionView = donating ? 'donate' : 'pickup';
     if (!member) {
-      router.push({ pathname: '/account', params: { plate: id, quantity, view: actionView } });
+      router.push({ pathname: '/account', params: { plate: id, quantity: selectedQuantity, view: actionView } });
       return;
     }
-    const amount = review?.quantity ?? Number(quantity);
+    const amount = review?.quantity ?? amountSelected;
     if (!Number.isInteger(amount) || amount < 1 || amount > maxQuantity) {
       setError(`Choose between 1 and ${maxQuantity} plates.`);
       return;
@@ -78,17 +82,17 @@ export default function PlateDetails() {
     setBusy(true);
     setError('');
     try {
-      await request(`/listings/${id}/${sponsoring ? 'sponsorships' : 'reservations'}`, { method: 'POST', body: JSON.stringify({
+      await request(`/listings/${id}/${donating ? 'sponsorships' : 'reservations'}`, { method: 'POST', body: JSON.stringify({
         quantity: amount, requestKey, ...(priceCents !== null ? { priceCents } : {}),
       }) });
       pending.current = null;
       setCheckout(undefined);
-      router.replace({ pathname: '/activity', params: sponsoring ? { tab: 'sponsorships', sponsored: String(amount) } : { reserved: String(amount) } });
+      router.replace({ pathname: '/activity', params: donating ? { tab: 'donations', donated: String(amount) } : { reserved: String(amount) } });
     } catch (err) {
       if (err instanceof ApiError && err.status < 500) {
         pending.current = null;
         setCheckout(undefined);
-        if (err.status === 401 || err.field === 'address') router.push({ pathname: '/account', params: { plate: id, quantity, view: actionView } });
+        if (err.status === 401 || err.field === 'address') router.push({ pathname: '/account', params: { plate: id, quantity: String(amount), view: actionView } });
         if (err.status === 409) setRefresh((value) => value + 1);
       }
       setError(showError(err));
@@ -101,6 +105,7 @@ export default function PlateDetails() {
   if (!plate) return <View style={common.content}><Note error>{error || 'This meal is unavailable.'}</Note><Button icon="arrow-back-outline" label="Back to browse" onPress={() => router.replace('/')} /></View>;
 
   const servingCount = plate.peopleServedPerPlate ?? 1;
+  const closed = Boolean(plate.canceledAt) || new Date(plate.endsAt) <= new Date();
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
     {plate.photo ? <PlatePhoto photo={plate.photo} surface={c.paper} style={s.photo} /> : null}
     <View>
@@ -110,7 +115,8 @@ export default function PlateDetails() {
       <Type variant="small">Serves {servingCount} {servingCount === 1 ? 'person' : 'people'} per plate</Type>
     </View>
     {plate.pickedUpQuantity !== undefined ? <PlateProgress offered={plate.quantity} pickedUp={plate.pickedUpQuantity}
-      sponsored={restaurant ? plate.sponsoredQuantity : undefined} toSponsor={plate.maxSponsorable} /> : null}
+      pendingPickup={plate.pendingPickupQuantity ?? 0} active={!closed}
+      donated={restaurant ? plate.sponsoredQuantity : undefined} toDonate={plate.maxSponsorable} /> : null}
     <FrostedView style={s.detailGroup}>
       <DetailRow icon="location-outline" title={pickupArea(plate)} detail="Approximate pickup area" />
       <DetailRow icon="calendar-outline" title={pickupDay(plate)} detail={pickupTime(plate)} />
@@ -122,13 +128,13 @@ export default function PlateDetails() {
     </FrostedView>
     {restaurant && (!plate.owner || plate.maxSponsorable > 0) ? <Segments options={[
       { value: 'pickup', label: plate.owner ? 'Manage listing' : 'Free pickup', icon: 'bag-handle-outline' },
-      { value: 'sponsor', label: 'Donate plates', icon: 'heart-outline' },
-    ]} value={sponsoring ? 'sponsor' : 'pickup'} onChange={(value) => {
-      if (busy || value === (sponsoring ? 'sponsor' : 'pickup')) return;
-      setCheckout(undefined); setQuantity('1'); setError(''); router.setParams({ view: value });
+      { value: 'donate', label: 'Donate a Plate', icon: 'heart-outline' },
+    ]} value={donating ? 'donate' : 'pickup'} onChange={(value) => {
+      if (busy || value === (donating ? 'donate' : 'pickup')) return;
+      setCheckout(undefined); setQuantity(undefined); setError(''); router.setParams({ view: value, quantity: undefined });
     }} /> : null}
-    {plate.owner && !sponsoring ? <>
-      {restaurant ? <Note icon="heart-outline">{plate.sponsoredQuantity} of {plate.quantity} plates sponsored.</Note> : null}
+    {plate.owner && !donating ? <>
+      {restaurant ? <Note icon="heart-outline">{plate.sponsoredQuantity} of {plate.quantity} plates donated.</Note> : null}
       {plate.privatePickup ? <Note icon="location-outline">{plate.privatePickup.address}{plate.privatePickup.notes ? ` · ${plate.privatePickup.notes}` : ''}</Note> : null}
       {plate.editing && plate.editing.mode !== 'closed' ? <Button icon="create-outline" label={plate.editing.mode === 'availability' ? 'Edit availability' : 'Edit listing'}
         onPress={() => router.push({ pathname: '/offer', params: { id: plate.id } })} /> : null}
@@ -144,27 +150,29 @@ export default function PlateDetails() {
         <Button label={busy ? 'Confirming…' : 'Confirm simulated donation'} icon="checkmark-outline" disabled={busy || loading} onPress={() => { void submit(); }} />
         <Button label="Change quantity" tone="outline" disabled={busy} onPress={() => { setCheckout(undefined); setError(''); }} />
       </FrostedView> : maxQuantity > 0 ? <>
-        <View style={s.quantityHeader}><IconLabel icon="restaurant-outline" variant="sub">{sponsoring ? 'How many plates to donate?' : 'How many plates?'}</IconLabel>
-          <Type variant="small">{sponsoring ? `${maxQuantity} to donate` : `${plate.remaining} available`}</Type></View>
+        <View style={s.quantityHeader}><IconLabel icon="restaurant-outline" variant="sub">{donating ? 'How many plates to donate?' : 'How many plates?'}</IconLabel>
+          <Type variant="small">{donating ? `${maxQuantity} to donate` : `${plate.remaining} available`}</Type></View>
         {priceCents !== null ? <Type variant="label">{platePrice(priceCents)} per plate</Type> : null}
-        {!sponsoring && plate.limit ? <Type variant="small">Limit {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
-        <View style={[common.row, { gap: 12 }]}>
-          <View style={s.stepper}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={Number(quantity) <= 1} onPress={() => setQuantity(String(Math.max(1, Number(quantity || 1) - 1)))} style={s.step}><Icon name="remove" /></Pressable>
-            <TextInput accessibilityLabel="Number of plates" keyboardType="number-pad" style={s.count} value={quantity}
-              onChangeText={(value) => setQuantity(value.replace(/\D/g, '').slice(0, 10))} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={Number(quantity) >= maxQuantity} onPress={() => setQuantity(String(Math.min(maxQuantity, Number(quantity || 0) + 1)))} style={s.step}><Icon name="add" /></Pressable>
-          </View>
-          {maxQuantity > 1 ? <Pressable accessibilityRole="button" onPress={() => setQuantity(String(maxQuantity))}><Type variant="label" style={{ color: c.rust }}>{sponsoring || maxQuantity === plate.remaining ? 'Select all available' : 'Select your maximum'}</Type></Pressable> : null}
+        {!donating && plate.limit ? <Type variant="small">Limit {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
+        <View style={s.stepper}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={amountSelected <= 1} onPress={() => setQuantity(String(Math.max(1, amountSelected - 1)))} style={s.step}><Icon name="remove" /></Pressable>
+          <TextInput accessibilityLabel="Number of plates" keyboardType="number-pad" style={s.count} value={quantity}
+            onChangeText={(value) => setQuantity(value.replace(/\D/g, '').slice(0, 10))} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={amountSelected >= maxQuantity} onPress={() => setQuantity(String(Math.min(maxQuantity, amountSelected + 1)))} style={s.step}><Icon name="add" /></Pressable>
         </View>
-        <Note icon={sponsoring ? 'heart-outline' : 'lock-closed-outline'}>{sponsoring ? 'Use simulated checkout to make these plates available for free pickup.' : 'You’ll see the pickup address and instructions after you reserve.'}</Note>
-        <Button icon={member ? sponsoring ? 'heart-outline' : 'bookmark-outline' : 'log-in-outline'}
-          label={sponsoring ? member ? 'Review donation' : 'Sign in to donate' : busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'}
+        {priceCents !== null ? <FrostedView aria-live="polite" style={s.donationTotal}>
+          <Type variant="label">Total</Type>
+          {validQuantity ? <Type variant="sub" style={s.totalAmount}>{platePrice(amountSelected * priceCents)}</Type>
+            : <Type variant="small">Choose 1 to {maxQuantity} plates</Type>}
+        </FrostedView> : null}
+        <Note icon={donating ? 'heart-outline' : 'lock-closed-outline'}>{donating ? 'Use simulated checkout to make these plates available for free pickup.' : 'You’ll see the pickup address and instructions after you reserve.'}</Note>
+        <Button icon={member ? donating ? 'heart-outline' : 'bookmark-outline' : 'log-in-outline'}
+          label={donating ? member ? 'Review donation' : 'Sign in to donate' : busy ? 'Reserving…' : member ? 'Reserve plates' : 'Sign in to reserve'}
           disabled={busy || loading || session.isPending} onPress={() => { void submit(); }} />
-      </> : <Note>{plate.canceledAt || new Date(plate.endsAt) <= new Date() ? 'This listing has closed.'
-        : sponsoring ? 'All plates have been sponsored.'
+      </> : <Note>{closed ? 'This listing has closed.'
+        : donating ? 'All plates have been donated.'
         : plate.remaining > 0 ? 'You have reached the reservation limit.'
-        : restaurant && plate.maxSponsorable > 0 ? 'No sponsored plates are available to reserve yet.' : 'All available plates have been reserved.'}</Note>}
+        : restaurant && plate.maxSponsorable > 0 ? 'No donated plates are available for pickup yet.' : 'All available plates have been reserved.'}</Note>}
     </>}
     {error ? <Note error>{error}</Note> : null}
   </ScrollView>;
@@ -177,7 +185,9 @@ const s = StyleSheet.create({
   detailRow: { flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
   detailIcon: { ...glass.control, width: 29, height: 29, borderRadius: 9, backgroundColor: glass.tint, alignItems: 'center', justifyContent: 'center' },
   quantityHeader: { ...common.spread, flexWrap: 'wrap' },
-  stepper: { ...common.row, ...glass.control, ...glass.frost, borderRadius: 10 },
+  donationTotal: { ...common.spread, ...glass.control, gap: 8, flexWrap: 'wrap', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
+  totalAmount: { color: c.green },
+  stepper: { ...common.row, ...glass.control, ...glass.frost, alignSelf: 'flex-start', borderRadius: 10 },
   step: { minWidth: 42, minHeight: 43, alignItems: 'center', justifyContent: 'center' },
   count: { minWidth: 45, maxWidth: 86, textAlign: 'center', fontFamily: font.bold, fontSize: 18, color: c.ink },
 });

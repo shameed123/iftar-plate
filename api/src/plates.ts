@@ -64,7 +64,7 @@ export async function prepareListing(userId: string, input: z.infer<typeof plate
   const { address, notes, returnNotes, pickupStart, pickupEnd, ...plate } = input;
   const restaurantName = plate.priceCents === null ? null : profile.restaurantName;
   if (plate.priceCents !== null && !restaurantName) {
-    throw new RequestError(403, 'A restaurant account is required to publish plates for sponsorship.');
+    throw new RequestError(403, 'A restaurant account is required to publish plates for donation.');
   }
   const { timeZone } = sameAddress(profile.address, address) ? profile : await verifyAddress(address);
   const startsAt = pickupInstant(pickupStart, timeZone, 'pickupStart');

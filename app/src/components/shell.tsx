@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
-import type { BrowseView } from '../api';
+import { browseView } from '../api';
 import { common, c, font, glass } from '../theme';
 import { Geometry, GlassBackdrop } from './decor';
 import { FrostedView, GlassScene } from './frosted-view';
@@ -13,7 +13,7 @@ import { art, Brand, Button, Icon, IconButton, IconLabel, Type, type IconName } 
 const tabs = [
   { label: 'Browse', route: '/', view: 'pickup', icon: 'compass-outline', activeIcon: 'compass' },
   { label: 'Offer a Plate', route: '/offer', icon: 'add-circle-outline', activeIcon: 'add-circle' },
-  { label: 'Donate plates', route: '/', view: 'sponsor', icon: 'heart-outline', activeIcon: 'heart' },
+  { label: 'Donate a Plate', route: '/', view: 'donate', icon: 'heart-outline', activeIcon: 'heart' },
   { label: 'Activity', route: '/activity', icon: 'calendar-outline', activeIcon: 'calendar' },
 ] as const;
 
@@ -21,7 +21,7 @@ const howItWorks = [
   { icon: 'compass-outline', title: 'Find a meal.', detail: 'Browse free iftar plates from neighbors and restaurants.' },
   { icon: 'bag-check-outline', title: 'Reserve your plates.', detail: 'Choose how many you need. Your pickup details appear once you reserve.' },
   { icon: 'restaurant-outline', title: 'Share an extra plate.', detail: 'Set the pickup time and tell guests whether to ring the bell.' },
-  { icon: 'heart-outline', title: 'Sponsor a restaurant plate.', detail: 'Use simulated checkout to make a plate available for a guest to reserve.' },
+  { icon: 'heart-outline', title: 'Donate a restaurant plate.', detail: 'Use simulated checkout to make a plate available for a guest to reserve.' },
 ] as const;
 
 function StoreControl({ title, icon, url }: { title: string; icon: IconName; url?: string }) {
@@ -38,13 +38,13 @@ function StoreControl({ title, icon, url }: { title: string; icon: IconName; url
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { id, view } = useGlobalSearchParams<{ id?: string; view?: BrowseView }>();
+  const { id, view } = useGlobalSearchParams<{ id?: string; view?: string }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = Platform.OS === 'web' && width >= 940;
   const [info, setInfo] = useState(false);
   const selected = pathname === '/account' ? null : pathname.startsWith('/offer') ? '/offer' : pathname.startsWith('/activity') ? '/activity' : '/';
-  const browseView = view === 'sponsor' ? 'sponsor' : 'pickup';
+  const mode = browseView(view);
   const heroWidth = Math.min(width * .42, 570);
   const heroText = Math.min(83, Math.floor(heroWidth / 6.6));
 
@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <View style={s.routes}>{children}</View>
       <FrostedView accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
         {tabs.map((tab) => {
-          const active = selected === tab.route && (!('view' in tab) || tab.view === browseView);
+          const active = selected === tab.route && (!('view' in tab) || tab.view === mode);
           function navigate() {
             if ('view' in tab) {
               if (pathname !== '/') router.replace({ pathname: '/', params: { view: tab.view } });
@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Type variant="title" style={[s.headline, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An extra plate.</Type>
           <Type variant="title" style={[s.headline, s.headlineAccent, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An open table.</Type>
         </View>
-        <Type style={s.intro}>Share a homemade iftar, sponsor a restaurant plate, or find a meal to break your fast.</Type>
+        <Type style={s.intro}>Share a homemade iftar, donate a restaurant plate, or find a meal to break your fast.</Type>
         <View style={s.stores}>
           <StoreControl title="App Store" icon="logo-apple" url={process.env.EXPO_PUBLIC_APP_STORE_URL} />
           <StoreControl title="Google Play" icon="logo-google-playstore" url={process.env.EXPO_PUBLIC_GOOGLE_PLAY_URL} />

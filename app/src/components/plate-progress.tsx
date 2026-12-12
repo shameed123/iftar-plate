@@ -1,56 +1,49 @@
 import { StyleSheet, View } from 'react-native';
 import { c, common, glass } from '../theme';
 import { FrostedView } from './frosted-view';
-import { Icon, Type } from './ui';
+import { Icon, Type, type IconName } from './ui';
 
-export function PlateProgress({ offered, pickedUp, sponsored, toSponsor = 0 }: {
-  offered: number; pickedUp: number; sponsored?: number; toSponsor?: number;
+function ProgressStat({ icon, label, value, color }: { icon: IconName; label: string; value: number; color?: string }) {
+  return <View style={s.stat}>
+    <View style={s.tally}>
+      <Icon name={icon} size={16} color={color ?? c.rust} />
+      <Type variant="sub" style={[s.number, color ? { color } : undefined]}>{value}</Type>
+    </View>
+    <Type variant="small" style={s.label}>{label}</Type>
+  </View>;
+}
+
+export function PlateProgress({ offered, pickedUp, pendingPickup, active, donated, toDonate = 0 }: {
+  offered: number; pickedUp: number; pendingPickup: number; active: boolean; donated?: number; toDonate?: number;
 }) {
-  const total = sponsored ?? offered;
-  const left = total - pickedUp;
-  const progress = total > 0 ? pickedUp / total : 0;
+  const total = donated ?? offered;
+  const available = active ? Math.max(0, total - pickedUp - pendingPickup) : 0;
+  const pickedUpShare = total > 0 ? pickedUp / total : 0;
+  const pendingShare = total > 0 ? pendingPickup / total : 0;
+  const pickupSummary = total === 0 ? 'No plates have been donated yet'
+    : `${pickedUp} of ${total} ${donated === undefined ? '' : 'donated '}plates picked up`;
 
   return <FrostedView style={s.panel}>
     <View style={s.counts}>
-      <View style={s.stat}>
-        <View style={s.tally}>
-          <Icon name="restaurant-outline" size={16} color={c.rust} />
-          <Type variant="sub" style={s.number}>{offered}</Type>
-        </View>
-        <Type variant="small" style={s.label}>Plates offered</Type>
-      </View>
-      <View style={s.stat}>
-        <View style={s.tally}>
-          <Icon name="checkmark-circle-outline" size={16} color={c.green} />
-          <Type variant="sub" style={[s.number, s.completed]}>{pickedUp}</Type>
-        </View>
-        <Type variant="small" style={s.label}>Picked up</Type>
-      </View>
-      <View style={s.stat}>
-        <View style={s.tally}>
-          <Icon name="time-outline" size={16} color={c.rust} />
-          <Type variant="sub" style={s.number}>{left}</Type>
-        </View>
-        <Type variant="small" style={s.label}>Left to pick up</Type>
-      </View>
-      {toSponsor > 0 ? <View style={s.stat}>
-        <View style={s.tally}>
-          <Icon name="heart-outline" size={16} color={c.rust} />
-          <Type variant="sub" style={s.number}>{toSponsor}</Type>
-        </View>
-        <Type variant="small" style={s.label}>To sponsor</Type>
-      </View> : null}
+      <ProgressStat icon="restaurant-outline" label="Plates offered" value={offered} />
+      <ProgressStat icon="bookmark-outline" label="Available to reserve" value={available} />
+      {toDonate > 0 ? <ProgressStat icon="heart-outline" label="To donate" value={toDonate} /> : null}
     </View>
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Pickup progress"
       aria-valuemin={0}
-      aria-valuemax={total}
+      aria-valuemax={total || offered}
       aria-valuenow={pickedUp}
-      aria-valuetext={`${pickedUp} of ${total} ${sponsored === undefined ? '' : 'sponsored '}plates picked up${toSponsor > 0 ? `, ${toSponsor} available to sponsor` : ''}`}
+      aria-valuetext={`${pickupSummary}, ${pendingPickup} pending pickup${toDonate > 0 ? `, ${toDonate} available to donate` : ''}`}
       style={s.track}>
-      <View style={[s.fill, { width: `${progress * 100}%` }]} />
+      <View style={[s.pickedUp, { width: `${pickedUpShare * 100}%` }]} />
+      <View style={[s.pendingPickup, { width: `${pendingShare * 100}%` }]} />
+    </View>
+    <View style={s.counts}>
+      <ProgressStat icon="checkmark-circle-outline" label="Picked up" value={pickedUp} color={c.green} />
+      <ProgressStat icon="time-outline" label="Pending pickup" value={pendingPickup} color={c.rust} />
     </View>
   </FrostedView>;
 }
@@ -62,7 +55,7 @@ const s = StyleSheet.create({
   tally: { ...common.row, justifyContent: 'center', flexWrap: 'wrap', columnGap: 5 },
   label: { textAlign: 'center' },
   number: { fontVariant: ['tabular-nums'] },
-  completed: { color: c.green },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: c.line },
-  fill: { height: '100%', borderRadius: 4, backgroundColor: c.green },
+  track: { height: 8, flexDirection: 'row', borderRadius: 4, overflow: 'hidden', backgroundColor: c.line },
+  pickedUp: { height: '100%', backgroundColor: c.green },
+  pendingPickup: { height: '100%', backgroundColor: c.rust },
 });

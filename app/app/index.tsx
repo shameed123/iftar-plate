@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { localDay, request, showError, type AvailableListing, type BrowseView, type MapCenter } from '../src/api';
+import { browseView, localDay, request, showError, type AvailableListing, type MapCenter } from '../src/api';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
 import { ScreenIntro } from '../src/components/screen-intro';
@@ -50,16 +50,16 @@ function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, 
 }
 
 export default function BrowseScreen() {
-  const { view } = useLocalSearchParams<{ view?: BrowseView }>();
-  const sponsoring = view === 'sponsor';
-  return <ListingBrowse key={sponsoring ? 'sponsor' : 'pickup'} sponsoring={sponsoring} />;
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  const mode = browseView(view);
+  return <ListingBrowse key={mode} donating={mode === 'donate'} />;
 }
 
-function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
+function ListingBrowse({ donating }: { donating: boolean }) {
   const router = useRouter();
   const { source, restaurantOnly: restaurantFilter } = useLocalSearchParams<{ source?: string; restaurantOnly?: string }>();
   const pickupSource = source === 'restaurant' || source === 'home' ? source : !source && restaurantFilter === '1' ? 'restaurant' : 'all';
-  const searchRestaurants = sponsoring || pickupSource === 'restaurant';
+  const searchRestaurants = donating || pickupSource === 'restaurant';
   const { position, locationMessage, locating, useCurrentLocation, clearLocation } = useBrowseLocation();
   const locationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [mealQuery, setMealQuery] = useState('');
@@ -81,12 +81,12 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
   const place = locationQuery.trim();
   const activeZip = zipPattern.test(place) ? place : '';
   const city = activeZip ? '' : place;
-  const useLocation = !sponsoring || donationNearby;
+  const useLocation = !donating || donationNearby;
   const nearbyPosition = useLocation && !place ? position : undefined;
   const locatingNearby = useLocation && locating && !place;
   const paged = display === 'list' && !place && !nearbyPosition;
   const params = new URLSearchParams();
-  if (sponsoring) params.set('view', 'sponsor');
+  if (donating) params.set('view', 'sponsor');
   else if (pickupSource !== 'all') params.set('source', pickupSource);
   if (meal) params.set('meal', meal);
   if (day) params.set('date', day);
@@ -94,7 +94,7 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
   if (city) params.set('city', city);
   if (activeZip) params.set('zip', activeZip);
   if (paged) params.set('paged', '1');
-  if (paged && !meal && !day && !sponsoring && pickupSource === 'all') params.set('restaurantFirst', '1');
+  if (paged && !meal && !day && !donating && pickupSource === 'all') params.set('restaurantFirst', '1');
   const search = params.toString();
   const matchingResult = result?.search === search && result.mapSearch === mapSearch ? result : undefined;
   const plates = matchingResult?.listings ?? emptyListings;
@@ -194,7 +194,7 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
 
   function reset() {
     setMealQuery(''); setLocationQuery(''); setDay(''); setPinned('');
-    if (!sponsoring && pickupSource !== 'all') changePickupSource('all');
+    if (!donating && pickupSource !== 'all') changePickupSource('all');
   }
 
   function changeLocation(value: string) {
@@ -205,13 +205,13 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
   function searchNearby() {
     setLocationQuery('');
     setPinned('');
-    if (sponsoring) setDonationNearby(true);
+    if (donating) setDonationNearby(true);
     if (!position) void useCurrentLocation();
   }
 
   return <ScrollView showsVerticalScrollIndicator={false} style={common.page} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
-    <ScreenIntro title={sponsoring ? 'Donate plates' : 'Find an iftar'}
-      description={sponsoring ? 'Sponsor a meal so someone can pick it up for free at the restaurant. Checkout is simulated.'
+    <ScreenIntro title={donating ? 'Donate a Plate' : 'Find an iftar'}
+      description={donating ? 'Donate a meal so someone can pick it up for free at the restaurant. Checkout is simulated.'
         : 'Find a free iftar nearby, reserve your plates, and pick them up at the listed time.'} />
     <View style={s.searchFields}>
       <View style={s.searchRow}>
@@ -225,7 +225,7 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
         <IconButton label="Filter plates by ZIP or date" name={day || activeZip ? 'filter' : 'options-outline'} active={Boolean(day || activeZip)}
           onPress={() => { setDateInput(day); setZipInput(activeZip); setFilterError(''); setFiltersOpen(true); }} />
       </View>
-      {!sponsoring ? <View accessibilityRole="radiogroup" accessibilityLabel="Pickup listing source" style={s.sourceOptions}>
+      {!donating ? <View accessibilityRole="radiogroup" accessibilityLabel="Pickup listing source" style={s.sourceOptions}>
         <View pointerEvents="none" aria-hidden style={s.sourceLine} />
         {pickupSourceOptions.map(({ value, label }) => {
           const selected = pickupSource === value;
@@ -275,16 +275,16 @@ function ListingBrowse({ sponsoring }: { sponsoring: boolean }) {
     {!loading && !error ? <>
       <IconLabel icon={display === 'map' && pinned ? 'location-outline' : 'restaurant-outline'} textStyle={s.heading}>
         {display === 'map' && pinned ? `ZIP ${pinned}` : visibleBounds ? 'PLATES IN THIS AREA'
-          : meal || day || place || nearbyPosition ? 'MATCHING PLATES' : sponsoring ? 'AVAILABLE TO DONATE'
+          : meal || day || place || nearbyPosition ? 'MATCHING PLATES' : donating ? 'AVAILABLE TO DONATE'
           : pickupSource === 'restaurant' ? 'RESTAURANT PLATES' : pickupSource === 'home' ? 'HOME-COOKED PLATES' : 'AVAILABLE PLATES'}
       </IconLabel>
-      {filtered.length ? filtered.map((item) => <PlateCard key={item.id} item={item} sponsoring={sponsoring} />) : <View style={s.empty}>
+      {filtered.length ? filtered.map((item) => <PlateCard key={item.id} item={item} donating={donating} />) : <View style={s.empty}>
         <Icon name="restaurant-outline" size={29} color={c.gold} />
-        <Type variant="sub">{visibleBounds ? 'No plates in this map area' : nearbyPosition ? 'No nearby plates found' : sponsoring ? 'No plates to donate'
+        <Type variant="sub">{visibleBounds ? 'No plates in this map area' : nearbyPosition ? 'No nearby plates found' : donating ? 'No plates to donate'
           : pickupSource === 'restaurant' ? 'No restaurant plates found' : pickupSource === 'home' ? 'No home-cooked plates found' : 'No plates found'}</Type>
         <Type variant="small">{visibleBounds ? 'Move the map or zoom out to see more areas.'
           : nearbyPosition ? 'Try another city or ZIP.' : 'Try another search or check again later.'}</Type>
-        {meal || day || place || pinned || (!sponsoring && pickupSource !== 'all') ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
+        {meal || day || place || pinned || (!donating && pickupSource !== 'all') ? <Button icon="refresh-outline" label="Clear search and filters" tone="outline" onPress={reset} /> : null}
       </View>}
       {matchingResult?.loadMoreError ? <Note error>{matchingResult.loadMoreError}</Note> : null}
       {matchingResult?.nextCursor ? <Button tone="outline" label={matchingResult.loadingMore ? 'Loading more…' : 'Load more'}

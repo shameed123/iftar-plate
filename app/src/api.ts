@@ -45,9 +45,13 @@ export type MapCenter = { latitude: number; longitude: number };
 export const emptyAddress: StreetAddress = { street: '', unit: '', city: '', state: '', zip: '' };
 export const commonAllergens = ['Milk', 'Eggs', 'Fish', 'Crustacean shellfish', 'Tree nuts', 'Peanuts', 'Wheat', 'Soybeans', 'Sesame'];
 export type PickupMethod = 'door' | 'knock';
-export type BrowseView = 'pickup' | 'sponsor';
+export type BrowseView = 'pickup' | 'donate';
 export type Status = 'reserved' | 'picked_up' | 'canceled' | 'expired';
 export type Photo = 'biryani' | 'chana' | 'lentil';
+
+export function browseView(value?: string): BrowseView {
+  return value === 'donate' || value === 'sponsor' ? 'donate' : 'pickup';
+}
 
 export interface Listing {
   id: string;
@@ -75,6 +79,7 @@ export interface Listing {
 export interface AvailableListing extends Listing { remaining: number; mapCenter: MapCenter | null }
 export interface DetailedListing extends AvailableListing {
   pickedUpQuantity?: number;
+  pendingPickupQuantity?: number;
   sponsoredQuantity: number;
   maxSponsorable: number;
   maxReservable: number;

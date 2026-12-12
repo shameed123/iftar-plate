@@ -162,7 +162,7 @@ export default function OfferScreen() {
 
   const availabilityOnly = editing?.mode === 'availability';
   const restaurant = form.listingType === 'restaurant';
-  const selfSponsoredPublish = !id && restaurant && form.selfSponsor;
+  const donateOnPublish = !id && restaurant && form.selfSponsor;
   function openListings() {
     router.replace({ pathname: '/activity', params: { tab: 'listings' } });
   }
@@ -217,7 +217,7 @@ export default function OfferScreen() {
           }),
         });
       }
-      router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : selfSponsoredPublish ? 'self-sponsored' : 'new' } });
+      router.replace({ pathname: '/activity', params: { tab: 'listings', published: id ? 'updated' : donateOnPublish ? 'donated' : 'new' } });
     } catch (err) {
       setError(showError(err));
       if (err instanceof ApiError) {
@@ -251,7 +251,7 @@ export default function OfferScreen() {
   }} labels={methodLabel} />;
   const quantityFields = <View style={s.row}>
     <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
-      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for ${restaurant ? 'sponsorships' : 'reservations and pickups'}.` : undefined} /></View>
+      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for ${restaurant ? 'donations' : 'reservations and pickups'}.` : undefined} /></View>
     <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
       hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
   </View>;
@@ -259,7 +259,7 @@ export default function OfferScreen() {
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={common.content} keyboardShouldPersistTaps="handled">
       <ScreenIntro title={availabilityOnly ? 'Edit availability' : id ? 'Edit your listing' : 'Offer a plate'}
         description={id && form.title ? formatMealTitle(form.title) : profile?.restaurantName
-          ? 'Share a community meal or offer restaurant plates for sponsorship and pickup.'
+          ? 'Share a community meal or offer restaurant plates for donation and pickup.'
           : 'List a meal and set a pickup time so guests can reserve plates.'} />
       {!actor || requiresAddress ? <>
         <Note icon={actor ? 'location-outline' : 'log-in-outline'}>{actor ? 'Add your US address before offering plates.' : 'Sign in to publish a meal and manage your pickups.'}</Note>
@@ -273,15 +273,15 @@ export default function OfferScreen() {
           <Segments options={[{ value: 'community', label: 'Community plate', icon: 'restaurant-outline' }, { value: 'restaurant', label: 'Restaurant plate', icon: 'storefront-outline' }]}
             value={form.listingType} onChange={(value) => change('listingType', value)} />
           {restaurant ? <>
-            <Type variant="label">Who will sponsor these plates?</Type>
-            <Segments options={[{ value: 'donors', label: 'Find sponsors' }, { value: 'self', label: 'Sponsor them myself' }]}
+            <Type variant="label">Who will donate these plates?</Type>
+            <Segments options={[{ value: 'donors', label: 'Accept donations' }, { value: 'self', label: 'Donate them myself' }]}
               value={form.selfSponsor ? 'self' : 'donors'} onChange={(value) => change('selfSponsor', value === 'self')} />
-            <Note>{form.selfSponsor ? 'Publishing sponsors all of these plates and opens them for free pickup. No money changes hands.'
-              : 'Guests can reserve plates as sponsors confirm simulated payments.'}</Note>
+            <Note>{form.selfSponsor ? 'Publishing donates the whole batch and opens it for free pickup. No money changes hands.'
+              : 'Each confirmed donation makes more plates available for free pickup.'}</Note>
           </> : null}
         </> : null}
         {availabilityOnly ? <>
-          <Note>{restaurant ? 'Price, meal, allergen, and pickup details are fixed after the first sponsorship.' : 'Meal, allergen, and pickup details are fixed after the first reservation.'} If those details change, cancel the listing and post a replacement.</Note>
+          <Note>{restaurant ? 'Price, meal, allergen, and pickup details are fixed after the first donation.' : 'Meal, allergen, and pickup details are fixed after the first reservation.'} If those details change, cancel the listing and post a replacement.</Note>
           <View style={s.sectionBody}>{quantityFields}</View>
         </> : <OfferSection icon="restaurant-outline" title="Meal">
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
@@ -355,7 +355,7 @@ export default function OfferScreen() {
         </>}
         {error ? <Note error>{error}</Note> : null}
         <Button icon={id ? 'checkmark-outline' : 'megaphone-outline'}
-          label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : selfSponsoredPublish ? 'Publish for free pickup' : 'Publish listing'}
+          label={busy ? 'Saving…' : availabilityOnly ? 'Save availability' : id ? 'Save changes' : donateOnPublish ? 'Publish for free pickup' : 'Publish listing'}
           disabled={busy} onPress={() => { void submit(); }} />
         {reloadEdit ? <Button icon="refresh-outline" label="Reload listing" tone="outline" onPress={() => setRetry((count) => count + 1)} /> : null}
       </> : null}

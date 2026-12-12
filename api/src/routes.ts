@@ -97,7 +97,7 @@ const plateRequest = z.object({ quantity: z.number().int().min(1).max(2147483647
 const sponsorshipRequest = plateRequest.extend({ priceCents: platePriceInput }).strict();
 const publishInput = plateInput.safeExtend({ selfSponsor: z.boolean().default(false) }).refine(
   ({ selfSponsor, priceCents }) => !selfSponsor || priceCents !== null,
-  { message: 'Choose a restaurant listing to sponsor these plates yourself.', path: ['selfSponsor'] },
+  { message: 'Choose a restaurant listing to donate these plates yourself.', path: ['selfSponsor'] },
 );
 
 app.post('/api/register', async (c) => {
@@ -190,6 +190,7 @@ app.get('/api/listings/:id', async (c) => {
     sponsoredQuantity: sponsored,
     maxSponsorable: restaurant && !closed ? Math.max(0, listing.quantity - sponsored) : 0,
     pickedUpQuantity,
+    pendingPickupQuantity: closed ? 0 : used - pickedUpQuantity,
     maxReservable: owner || closed ? 0 : allowedQuantity(remaining, listing.limit, recipientUsed),
     owner,
     editing: owner ? { mode: editMode, committedQuantity: restaurant ? sponsored : used } : undefined,
@@ -226,7 +227,7 @@ app.put('/api/listings/:id', async (c) => {
     if (listing.canceledAt || listing.endsAt <= new Date()) throw new RequestError(409, 'This listing has closed.');
     const { hasReservations, sponsored } = await getInventory(tx, id);
     if ((listing.priceCents === null) !== (plate.priceCents === null)) throw new RequestError(400, 'The listing type cannot change after publishing.');
-    if (sponsored > 0) throw new RequestError(409, 'This listing has been sponsored. Reopen it to edit availability.');
+    if (sponsored > 0) throw new RequestError(409, 'This listing already has a donation. Reopen it to edit availability.');
     if (hasReservations) throw new RequestError(409, 'This listing has a reservation. Reopen it to edit availability.');
     await tx.update(listings).set(plate).where(eq(listings.id, id));
     await tx.update(pickupDetails).set(pickup).where(eq(pickupDetails.listingId, id));
@@ -245,7 +246,7 @@ app.put('/api/listings/:id/availability', async (c) => {
     const { used, sponsored } = await getInventory(tx, id);
     const committed = listing.priceCents === null ? used : sponsored;
     if (availability.quantity < committed) {
-      throw new RequestError(409, `Keep at least ${committed} plates to cover ${listing.priceCents === null ? 'reservations and completed pickups' : 'sponsorships'}.`);
+      throw new RequestError(409, `Keep at least ${committed} plates to cover ${listing.priceCents === null ? 'reservations and completed pickups' : 'donations'}.`);
     }
     await tx.update(listings).set(availability).where(eq(listings.id, id));
   });
@@ -302,7 +303,7 @@ app.post('/api/listings/:id/sponsorships', async (c) => {
     const listing = await lockListing(tx, id);
     const requestFilter = and(eq(sponsorships.sponsorId, actor.id), eq(sponsorships.requestKey, requestKey));
     const [previous] = await tx.select().from(sponsorships).where(requestFilter);
-    const conflict = 'That request key was used for a different sponsorship.';
+    const conflict = 'That request key was used for a different donation.';
     if (previous) {
       if (previous.listingId !== id || previous.quantity !== quantity || previous.priceCents !== priceCents) {
         throw new RequestError(409, conflict);
@@ -314,7 +315,7 @@ app.post('/api/listings/:id/sponsorships', async (c) => {
     if (listing.priceCents !== priceCents) throw new RequestError(409, 'The price changed. Review the updated price before confirming.');
     const { sponsored } = await getInventory(tx, id);
     const available = Math.max(0, listing.quantity - sponsored);
-    if (quantity > available) throw new RequestError(409, available ? `You can sponsor up to ${available} plates.` : 'All plates have been sponsored.', available);
+    if (quantity > available) throw new RequestError(409, available ? `You can donate up to ${available} plates.` : 'All plates have been donated.', available);
     const [created] = await tx.insert(sponsorships).values({ listingId: id, sponsorId: actor.id, quantity, priceCents, requestKey })
       .onConflictDoNothing({ target: [sponsorships.sponsorId, sponsorships.requestKey] }).returning();
     if (!created) throw new RequestError(409, conflict);
