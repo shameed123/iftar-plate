@@ -4,6 +4,10 @@
 
 Iftar Plate helps neighbors share free iftar meals during Ramazan. Households can offer extra portions, restaurants can donate meals, and anyone with an account can donate a restaurant plate for someone else to collect. Guests reserve meals for free and pick them up from the household or restaurant.
 
+## Demo
+
+[Watch the Iftar Plate demo](docs/demo/iftar-plate.mp4)
+
 ## Features
 
 - **Find meals nearby.** Browse without signing in. Search by meal, city, or ZIP and filter by pickup date. Switch between **All listings**, **Restaurants only**, and **Home-cooked**.
