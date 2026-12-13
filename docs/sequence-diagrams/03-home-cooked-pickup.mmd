@@ -1,0 +1,23 @@
+sequenceDiagram
+    actor Host
+    participant App as Iftar Plate
+    participant API
+    actor Guest
+    Host->>App: Enter meal, quantity, allergens, and pickup instructions
+    App->>API: Publish the home-cooked listing
+    API-->>App: Listing available for free reservation
+    Guest->>App: Find the meal and request plates
+    App->>API: Reserve quantity with a request key
+    alt Quantity and per-person limit allow the reservation
+        API-->>App: Confirm reservation
+        Guest->>App: Open My Pickups
+        App->>API: Fetch the guest's pickup details
+        API-->>App: Show exact address and private instructions
+        Guest->>Host: Collect food during the pickup window
+        Host->>App: Mark reservation picked up
+        App->>API: Record completed pickup
+        App->>API: Refresh My Listings
+        API-->>App: Show updated pending and picked-up counts
+    else Request exceeds availability or limit
+        API-->>App: Show the quantity the guest can reserve
+    end

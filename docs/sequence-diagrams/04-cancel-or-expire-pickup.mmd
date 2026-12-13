@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor Guest
+    actor Host
+    participant App as Iftar Plate
+    participant API
+    alt Guest cancels an open reservation
+        Guest->>App: Cancel in My Pickups
+        App->>API: Cancel the guest's reservation
+        API->>API: Release the reserved plates
+        API-->>App: Show canceled reservation without pickup details
+    else Owner cancels an open listing
+        Host->>App: Cancel in My Listings
+        App->>API: Cancel the listing
+        API->>API: Close the listing and cancel its pending reservations
+        API-->>App: Show canceled status in Activity
+    else Pickup window closes
+        Guest->>App: Open My Pickups after the window
+        App->>API: Load Activity
+        API-->>App: Show uncollected reservation as expired
+    end

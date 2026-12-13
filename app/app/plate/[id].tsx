@@ -44,6 +44,8 @@ export default function PlateDetails() {
   const selectedQuantity = quantityOverride ?? (draftQuantity && /^\d{1,10}$/.test(draftQuantity) ? draftQuantity : undefined);
   const quantity = selectedQuantity ?? (donating ? String(maxQuantity) : '1');
   const amountSelected = Number(quantity);
+  const atMinimumQuantity = amountSelected <= 1;
+  const atMaximumQuantity = amountSelected >= maxQuantity;
   const validQuantity = Number.isInteger(amountSelected) && amountSelected >= 1 && amountSelected <= maxQuantity;
   const review = donating && checkout?.id === id && checkout.member === member && checkout.priceCents === priceCents ? checkout : undefined;
 
@@ -155,10 +157,16 @@ export default function PlateDetails() {
         {priceCents !== null ? <Type variant="label">{platePrice(priceCents)} per plate</Type> : null}
         {!donating && plate.limit ? <Type variant="small">Limit {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
         <View style={s.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={amountSelected <= 1} onPress={() => setQuantity(String(Math.max(1, amountSelected - 1)))} style={s.step}><Icon name="remove" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={atMinimumQuantity}
+            onPress={() => setQuantity(String(Math.max(1, amountSelected - 1)))} style={s.step}>
+            <Icon name="remove" color={atMinimumQuantity ? c.disabledInk : c.ink} />
+          </Pressable>
           <TextInput accessibilityLabel="Number of plates" keyboardType="number-pad" style={s.count} value={quantity}
             onChangeText={(value) => setQuantity(value.replace(/\D/g, '').slice(0, 10))} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={amountSelected >= maxQuantity} onPress={() => setQuantity(String(Math.min(maxQuantity, amountSelected + 1)))} style={s.step}><Icon name="add" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={atMaximumQuantity}
+            onPress={() => setQuantity(String(Math.min(maxQuantity, amountSelected + 1)))} style={s.step}>
+            <Icon name="add" color={atMaximumQuantity ? c.disabledInk : c.ink} />
+          </Pressable>
         </View>
         {priceCents !== null ? <FrostedView aria-live="polite" style={s.donationTotal}>
           <Type variant="label">Total</Type>

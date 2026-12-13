@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor Person as New user
+    participant App as Iftar Plate
+    participant API as API and authentication
+    participant Census as Census Geocoder
+    Person->>App: Choose account type and enter details
+    App->>API: Submit credentials and street address
+    API->>Census: Check address and ZIP
+    Census-->>API: Return address matches
+    alt Address matched
+        API->>API: Create account and save profile with pickup time zone
+        opt Restaurant account
+            API->>API: Save restaurant name on profile
+        end
+        API-->>App: Registration successful
+        App->>API: Sign in with email and password
+        API-->>App: Session established
+    else Address needs correction
+        API-->>App: Show the address error
+    end

@@ -1,0 +1,19 @@
+sequenceDiagram
+    actor Member
+    participant App as Iftar Plate
+    participant API as API and authentication
+    participant Census as Census Geocoder
+    Member->>App: Open account settings
+    alt Update street address
+        App->>API: Submit the new address
+        API->>Census: Check address and ZIP
+        Census-->>API: Return address matches
+        API-->>App: Save the matched address or show a correction
+    else Update email
+        App->>API: Submit new email and current password
+        API-->>App: Save an available email after verifying the password
+    else Update password
+        Member->>App: Enter current and matching new passwords
+        App->>API: Request password change and sign-out elsewhere
+        API-->>App: Verify current password and confirm the change
+    end

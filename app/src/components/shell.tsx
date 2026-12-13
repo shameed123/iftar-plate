@@ -26,11 +26,11 @@ const howItWorks = [
 
 function StoreControl({ title, icon, url }: { title: string; icon: IconName; url?: string }) {
   return <Pressable accessibilityRole={url ? 'link' : 'button'} accessibilityLabel={url ? title : `${title}, coming soon`}
-    disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={s.store}>
-    <Icon name={icon} color="#FFF9EE" size={25} />
+    disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={[s.store, !url && s.storeDisabled]}>
+    <Icon name={icon} color={url ? '#FFF9EE' : c.disabledInk} size={25} />
     <View>
-      <Type style={s.storeCaption}>{url ? 'Available on' : 'Coming soon on'}</Type>
-      <Type style={s.storeTitle}>{title}</Type>
+      <Type style={[s.storeCaption, !url && s.storeDisabledText]}>{url ? 'Available on' : 'Coming soon on'}</Type>
+      <Type style={[s.storeTitle, !url && s.storeDisabledText]}>{title}</Type>
     </View>
   </Pressable>;
 }
@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <FrostedView style={[s.appHeader, { paddingTop: desktop ? 12 : insets.top + 8 }]}>
         <View style={s.brandRow}>
           {pathname !== '/' && pathname !== '/offer' && pathname !== '/activity' ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
-          <Brand size={44} location={pathname === '/' ? 'United States' : undefined} />
+          <Brand size={44} />
         </View>
         <IconButton label="Account" name={pathname === '/account' ? 'person' : 'person-outline'} active={pathname === '/account'}
           onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
@@ -149,6 +149,8 @@ const s = StyleSheet.create({
   intro: { maxWidth: 550, fontSize: 24, lineHeight: 34, marginBottom: 7, color: c.muted },
   stores: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138, boxShadow: 'inset 0 1px 0 #FFFDF84D, 0 4px 12px #69544626' },
+  storeDisabled: { ...glass.control, ...glass.frost },
+  storeDisabledText: { color: c.disabledText },
   storeCaption: { color: '#F5E6D1', fontSize: 10, lineHeight: 13 },
   storeTitle: { color: c.white, fontFamily: font.bold, fontSize: 16, lineHeight: 20 },
   phone: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: c.paper, overflow: 'hidden', width: '100%' },

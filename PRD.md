@@ -1,67 +1,106 @@
-# Iftar Plate Product and Implementation Plan
+# Iftar Plate Product Requirements Document
 
-Iftar Plate helps households share extra iftar plates during Ramazan. Students, new Muslims, people who cannot cook, and anyone who could use a meal can find a free plate nearby and arrange pickup before or around iftar. People can claim a meal without explaining their circumstances.
+Iftar Plate helps people share free iftar meals during Ramazan. Households can offer extra plates, restaurants can donate meals directly, and donors can fund restaurant plates for someone else to collect. Guests can find and reserve meals without explaining why they need them.
 
-**Phase 1** is the competition release for free household meals. **Phase 2** adds restaurants that donate meals or prepare meals paid for by someone else.
+## Release scope
 
-## Phase 1 Household meal sharing
+The current release supports household sharing, restaurant listings, simulated donations, and scheduled pickup. Restaurant donations record a dollar amount and make plates available to reserve. Checkout uses simulated payments. Real payments, refunds, restaurant payouts, separate staff accounts, delivery, and chat are future work. Before enabling real payments, define how payment confirmation affects inventory, when meals become available, and who handles cancellations, refunds, and settlement.
 
-One account can give and receive plates. Guests can search and browse. Posting or reserving requires an account with a valid US street address and email and password sign-in. Existing accounts add an address before their next offer or reservation.
-
-| Step | Household | Person picking up |
-| --- | --- | --- |
-| Post and discover | Enter the meal, quantity, and pickup window. The pickup address starts with the host’s saved address. Select known allergens or choose Unknown. Add optional pickup instructions and a per-person limit. If a pot must be returned, choose a drop-off method and add optional return instructions. | Search by meal, city, or ZIP. Filter by ZIP and pickup date in List or Map view. Review the meal, host-reported allergens, pickup window, remaining quantity, pickup method, and any pot return requirement. |
-| Reserve | See how many plates each person reserved in My Listings. | Sign in and choose how many plates to reserve, up to the full remaining quantity unless the host set a limit. See the exact address and private instructions immediately after confirmation in My Pickups, along with the number of plates reserved. |
-| Pick up | Select **Leave at the door** or **Knock at the door** when posting. Mark each reservation picked up after the handoff. | Follow the stated pickup method during the posted window. Cancel before the window ends if plans change. |
-
-Use **Browse**, **Offer a Plate**, and **Activity** as the primary navigation. Activity includes **My Listings** and **My Pickups**. Include listing details, a reservation confirmation, and sign-in and registration screens. Show clear messages for a sold-out listing, a closed pickup window, a canceled reservation, and a failed request.
-
-### Search and map
-
-List and Map views share the same query and filters on iOS, Android, and web. Search matches meal names, descriptions, cities, states, and ZIPs. Each marker represents an approximate ZIP area with matching listings. Selecting it filters the results to that ZIP. Both views work without device location access.
-
-Phase 1 covers scheduled pickup and in-app status updates. Delivery, chat, and payments are outside the competition scope.
-
-### Reservation and privacy rules
-
-- The listing summary shows the city, state, ZIP, and pickup method. A recipient with an active reservation can see the exact pickup address and private instructions. After pickup, the return address and instructions remain accessible when a pot must be returned. Registration addresses stay private. Public listings and markers use ZIP-area information.
-- The default is no per-person limit. A host may set a whole-number limit from one plate up to the listing quantity. The optional limit applies per account across that listing's active reservations and completed pickups, so someone can make another reservation if they still have room under the limit. The quantity selector shows the most the recipient can reserve based on remaining stock and any host limit.
-- The API confirms reservations immediately when the requested quantity is available and the pickup window has yet to end. Hosts cannot reserve their own listings. A recipient cancellation releases the entire reserved quantity if the window is still open. Host cancellation closes the listing and cancels its active reservations. Canceled reservations stay visible in Activity without pickup details.
-- Hosts can edit the full listing before its first reservation. After that, hosts can change the total plates and the per-person limit until the listing closes. The total must cover all active reservations and completed pickups. A new limit applies to future claims, and existing reservations keep their quantities. The meal, allergens, pickup details, and pot return requirements stay fixed. To change those details, the host can cancel and publish a replacement.
-- When the window ends, stop accepting reservations and show any uncollected reservation as expired. Completed pickups continue to count against the listing quantity. Store timestamps in UTC with the pickup area's IANA time zone and display pickup times in that zone.
-
-## Phase 2 Restaurant meals and sponsorship
-
-1. **Restaurant onboarding and donations.** A restaurant registers a business profile and sets its pickup location and hours. Staff can publish free meal boxes with a quantity, allergen information, and pickup window. Recipients use the same browse, reservation, and pickup flow.
-2. **Sponsored meals.** An approved restaurant opts in to preparing sponsored boxes. A sponsor selects a restaurant and pays for a box. Once payment is confirmed and the restaurant accepts the order, the restaurant prepares the meal and makes an allocation available for someone to reserve and collect. Sponsors and recipients have distinct records, so the recipient can collect the meal without paying. Define cancellation, refunds, and restaurant settlement before implementing checkout.
-
-Reuse the listing and reservation flow for restaurant donations. Add restaurant profiles and staff access in Phase 2, and track sponsored orders and payment states separately from recipient reservations.
-
-## Monorepo and deployment
-
-| Workspace | Responsibility |
+| User | What they can do |
 | --- | --- |
-| `app/` | Expo, React Native, Expo Router, and TypeScript for iOS, Android, and web. On desktop web, center the phone frame and a landing panel together. The panel shows the Iftar Plate name, a short description, and App Store and Google Play controls. Enable each control when its store listing exists and show a coming-soon state until then. Mobile web and native builds use the full screen. |
-| `api/` | TypeScript Hono API running on standard Node.js via `@hono/node-server`. Use Drizzle ORM with a `pg` pool to connect to Neon Postgres. Keep schema migrations and seed data here. |
+| Visitor | Search, browse, and inspect public meal details without signing in. |
+| Guest | Reserve free plates, see pickup instructions, cancel a reservation, and follow pickup status. |
+| Household host | Publish community plates, manage availability and reservations, and confirm pickup. |
+| Restaurant owner | Publish community plates or priced restaurant plates. Make the entire restaurant batch available through an immediate donation or accept donations over time. |
+| Donor | Choose a restaurant listing and a quantity, confirm a simulated donation, and view the donation in Activity. |
 
-Use a root npm workspace and a single lockfile. Use the same Expo Router routes inside and outside the desktop web frame. Verify keyboard navigation and scrolling in the desktop frame as well as full-screen mobile web. [Expo workspaces](https://docs.expo.dev/guides/monorepos/) · [Expo Router](https://docs.expo.dev/router/introduction/) · [Expo web](https://docs.expo.dev/workflow/web/)
+One account can offer, donate, and reserve plates. A restaurant account adds a restaurant name and permission to publish restaurant listings. Users can sign up as an **Individual** or a **Restaurant** with email, password, and a valid U.S. street address. Existing accounts without an address must add one before offering, donating, or reserving. Account settings support address, email, and password changes. Address changes are checked against the U.S. Census Geocoder. Changing email requires the current password. Changing password requires the current password and confirmation of the new password, and signs out other sessions.
 
-The Expo client communicates with Hono over HTTPS in production. Hono owns application data access and authorization. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and the authentication base URL in the API deployment environment, using Secrets for credentials. The app receives only public configuration such as `EXPO_PUBLIC_API_URL`. The Node service has a build command, start command, and health endpoint. The stack excludes Replit Auth, Replit Database, and Replit Object Storage. [Hono on Node.js](https://hono.dev/docs/getting-started/nodejs) · [Drizzle with Neon](https://orm.drizzle.team/docs/connect-neon)
+## Browse and discover
 
-Mount Better Auth at `/api/auth/*` on Hono. Enable email and password, add the Better Auth Expo plugin on the server and client, and use the Drizzle adapter for auth tables. Native sessions use Expo SecureStore and attach the session cookie to protected Hono requests. On web, use browser-managed cookies and route production `/api` requests through the same origin as the Expo web app. Allowlist the development web origin for credentialed cross-origin requests when needed, and configure the app's native scheme as a trusted origin. [Better Auth Expo integration](https://better-auth.com/docs/integrations/expo) · [Better Auth Hono integration](https://better-auth.com/docs/integrations/hono) · [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle)
+- The main navigation is **Browse**, **Offer a Plate**, **Donate a Plate**, and **Activity**. Activity provides **My Pickups**, **My Listings**, and **My Donations**.
+- **Browse** shows plates available for free reservation. Guests can search by meal, city, or ZIP, filter by pickup date or ZIP, and choose **All listings**, **Restaurants only**, or **Home-cooked**. Restaurant pickups appear first in the unfiltered, all-location List view. Listing cards distinguish restaurant and home-cooked meals, show the pickup area and time, and display available quantities. Restaurant cards identify the restaurant, and long names truncate to keep the pickup or donation price visible.
+- List and Map share meal, source, and date filters. The map groups listings by approximate ZIP area. Selecting a ZIP marker narrows the results to that ZIP, and panning or zooming updates the results to the visible area. Guests can enter a city or ZIP without granting location access. With permission, **Use my location** can show nearby meals, with the List view using an approximately 25-mile radius.
+- **Donate a Plate** opens a searchable catalog of restaurant listings with plates still available to donate. Public donation search includes restaurant names and meal details. The catalog starts across all locations and can be narrowed by city, ZIP, pickup date, or location. An open listing can appear in both Browse and Donate a Plate when some plates are available to reserve and others can still be donated.
 
-### Application data and API
+## Publish a meal
 
-- **Listings** store the owner, meal and allergen details, city, state, ZIP, pickup window and time zone, quantity, optional per-person limit, and return method. Store exact pickup addresses and private instructions separately. Account profiles hold verified addresses, and public map coordinates come from the Census ZIP-area dataset.
-- **Reservations** store the listing, recipient, plate quantity, status, timestamps, and a unique request key per recipient. Index reservations by listing and recipient for inventory and Activity queries.
-- **API routes** cover listing search and details, ZIP areas for the current search, publishing and editing, the signed-in user's listings and pickups, reservation creation and cancellation, listing cancellation, and pickup confirmation. Use the same matching rules for list and map results. Derive the owner or recipient from the authenticated session and check authorization on each protected action.
+| Requirement | Home-cooked plates | Restaurant plates |
+| --- | --- | --- |
+| Meal details | Meal name, optional description, plate count, people served per plate, and optional per-person reservation limit. | Same details, plus a price per plate in USD and the restaurant name from the owner’s profile. |
+| Pickup | Choose a time window and doorstep or knock pickup. Add optional private pickup instructions. The host can require a pot return and provide the return method and instructions. | Choose a time window and add optional counter pickup instructions. |
+| Address and time | Start with the saved address and allow a different verified pickup address. Reuse the last pickup hours when available. Display pickup windows in the pickup location’s time zone. | Same address and time rules. |
+| Allergens | Mark allergens as known or unknown. For known allergens, choose common allergens and add optional notes. The detail screen gives recipients the host’s report and a cross-contact warning. | Same allergen rules. |
+| Availability after publishing | The full quantity becomes available for free reservation. | **Accept donations** puts the batch in the donation catalog. **Donate them myself** records a donation for the whole batch at publication and opens all plates for free reservation. |
 
-For each inventory-changing action, lock the listing row in a short Postgres transaction before checking availability or updating reservations. Sum the quantities on active and picked-up reservations to calculate remaining stock, and sum that recipient's quantities to enforce any host limit. Retry the same request key and payload safely by returning the original result. If stock or a host limit prevents fulfilling the requested quantity, tell the recipient how many plates they can still reserve and let them choose again. Enforce positive quantities, an optional limit between one and the listing total, and a pickup end time after the start in the database. [Drizzle transactions](https://orm.drizzle.team/docs/transactions) · [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+The people-served field describes how many people one plate feeds. Reservations, donations, limits, and pickup counts use plates as their unit. Quantities and limits are positive whole numbers. A limit can be omitted or set up to the listing total. The pickup window must finish after it starts and must still be open when the listing is published.
 
-## Build and competition demo
+## Donate restaurant plates
 
-1. **Foundation.** Scaffold both workspaces, apply Neon migrations, and verify that sign-up, sign-in, session persistence, and sign-out work on web and both native platforms. Use Expo development builds for native testing, with EAS available for an iOS build from the Windows workspace. [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/)
-2. **Meal exchange.** Build posting, search, list and map browsing, reservations, cancellation, and pickup confirmation. Verify that search filters match across views, map markers show ZIP-area centers, and an unrelated account cannot retrieve the exact address. Test a full-stock reservation on an uncapped listing, an optional host limit across multiple reservations, simultaneous requests that together exceed stock, release of the full reserved quantity after cancellation, and rejection of reservations for expired listings.
-3. **Demo rehearsal.** Seed two accounts and sample listings with fictional pickup details. Post four plates with no cap. As the recipient, search for the meal, find it on the ZIP-area map, reserve all four, and reveal the pickup instructions. Mark the reservation picked up as the household. Show both pickup methods and verify the landing panel on desktop web and the full-screen layout on mobile web.
+1. Open **Donate a Plate**, choose a restaurant listing, and review the price per plate and the number available to donate.
+2. The quantity defaults to all available plates. The donor can adjust the quantity and see the **Total** update before reviewing the donation. A signed-in account with a verified street address confirms simulated checkout.
+3. The API checks the current price, remaining quantity, and listing status, then records the donation. Each donated plate becomes available for free reservation immediately. The donor sees the quantity, status, and total in **My Donations**. The restaurant sees donation and pickup progress in **My Listings**.
 
-The pilot's primary measure is **plates picked up**. Sum the plate quantities from completed reservations, and track quantities offered, claimed, canceled, and expired without pickup. Pick an initial community partner before a public pilot.
+A restaurant listing with zero donations appears in Donate a Plate and has zero plates available for reservation. Partial donations release only the funded count. A fully donated listing leaves the donation catalog and remains in Browse while free plates are available. Donation records and guest reservations have separate quantities and owners. Guests reserve their plates separately after a donation.
+
+## Reserve, collect, and manage orders
+
+- A signed-in guest with a verified address can reserve an available quantity before the pickup window closes. A listing owner cannot reserve their own plates. The per-person limit applies across that account’s active reservations and completed pickups for the listing. A guest may reserve again while quantity remains under both limits.
+- After confirmation, **My Pickups** shows the quantity, exact address, and private pickup instructions. The guest follows the listed pickup method during the window. The host or restaurant marks the reservation **Picked up** after handing over the plates. Required pot return details stay available to that guest after pickup.
+- Guests can cancel a pending reservation while the listing is open and release its entire quantity. The listing owner can cancel an open listing, which closes it and cancels pending reservations. Canceled restaurant listings show their donations as canceled in history. When a pickup window closes, uncollected reservations display as expired. Canceled and expired reservations hide the private pickup details.
+- Before the first reservation or restaurant donation, the owner can edit listing details. After that, the owner can change the plate count and per-person limit while the listing is open. A home-cooked listing must cover active reservations and completed pickups. A restaurant listing must cover all donated plates. A changed limit applies to future reservations, and existing reservations retain their quantities. Switching between home-cooked and restaurant listing types requires a new listing.
+- The plate detail and **My Listings** progress panels show **Plates offered**, **Available to reserve**, **Pending pickup**, and **Picked up**. Pending pickup counts active reservations awaiting handoff. Restaurant panels also show **To donate** when plates remain available for donation. Closing or canceling the listing clears pending pickup and available counts while preserving completed pickups.
+
+## Privacy and reliability
+
+- Public listings and maps use city, state, ZIP, and approximate ZIP centers. The listing owner and guests with an active reservation may see the exact pickup address and private instructions. Donors who only donate see the public pickup area. Registration addresses stay private.
+- Hono checks the authenticated user and ownership for protected actions. It keeps private pickup details separate from public listing data and stores times in UTC with the pickup area’s IANA time zone. Native sessions use Expo SecureStore, and web uses browser-managed cookies.
+- Inventory-changing actions lock the listing row in a short Postgres transaction before checking or changing stock. Reusing a reservation or donation request key with the same details returns the original result. If stock, the price, or listing status has changed, the app shows the current constraint so the user can review before trying again.
+- The shared Expo app supports web, iOS, and Android. Desktop web uses a landing panel alongside the app frame, and mobile web and native use the full screen. App store controls reflect configured store links. The Hono API runs on Node.js with Better Auth and uses Drizzle with Postgres for accounts, listings, pickup details, reservations, and donations. See the [startup and deployment guide](README-STARTUP.md) and the [editable architecture diagram](docs/architecture/iftar-plate.excalidraw).
+
+## User journey sequence diagrams
+
+The editable Mermaid files are in [docs/sequence-diagrams](docs/sequence-diagrams/). [Mermaid sequence diagram syntax](https://mermaid.js.org/syntax/sequenceDiagram.html)
+
+### 1. Create an individual or restaurant account
+
+![A new user chooses an account type, verifies a street address, and signs in.](docs/sequence-diagrams/01-account-creation.png)
+
+### 2. Search and browse on the list or map
+
+![A visitor filters available plates and browses them in the list or on the ZIP-area map.](docs/sequence-diagrams/02-search-and-browse.png)
+
+### 3. Offer, reserve, and collect a home-cooked meal
+
+![A host publishes plates, a guest reserves and collects them, and the host records pickup.](docs/sequence-diagrams/03-home-cooked-pickup.png)
+
+### 4. Cancel or expire a pending pickup
+
+![A pending reservation is canceled by the guest, canceled with its listing, or shown as expired after the pickup window.](docs/sequence-diagrams/04-cancel-or-expire-pickup.png)
+
+### 5. Make the first donation to a restaurant listing
+
+![A first donation opens restaurant plates for free reservations, and a guest collects them at the counter.](docs/sequence-diagrams/05-first-restaurant-donation.png)
+
+### 6. Restaurant donates its own plates
+
+![A restaurant donates its full batch when publishing, then a guest reserves and collects plates.](docs/sequence-diagrams/06-restaurant-self-donation.png)
+
+### 7. Update account details
+
+![A member updates their street address, email, or password in account settings.](docs/sequence-diagrams/07-account-updates.png)
+
+## Acceptance checks
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Home-cooked listing with four plates and no cap | A guest can reserve all four. Another guest sees zero availability. Canceling the reservation while open restores four plates. |
+| Two guests claim the last plate concurrently | Exactly one reservation succeeds. Repeating that successful request key returns the same reservation. |
+| Restaurant starts at zero donations | The listing appears in Donate a Plate with no free reservations available. A donation of two makes exactly two reservable. The price and total shown during review match the donation recorded in Activity. |
+| Restaurant donates its entire batch when publishing | All listed plates are immediately reservable without a separate checkout and appear under Restaurants only. |
+| One reserved plate is awaiting collection and one is collected | Pending pickup and Picked up display separate counts. Marking the pending reservation picked up transfers its full quantity between those counts. |
+| An open listing is edited or canceled | Quantity stays at or above existing commitments. Canceling removes the listing from search and closes pending reservations. Pickup details are available only to the owner or eligible recipient. |
+| Search, filters, and private details on mobile and desktop web | Source and date filters work in List and Map. Browsing exposes no street address. A guest can sign in, reserve, and read their pickup details. |
+| Account updates | A matched U.S. address saves successfully. Updating credentials checks the current password. The new email or password works at the next sign-in. |
+
+The primary pilot measure is **plates picked up**. Use completed reservation quantities and track offered, donated, reserved, canceled, and expired quantities to understand how far meals progress toward pickup. A public pilot also needs an initial community partner.

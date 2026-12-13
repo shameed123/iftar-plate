@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor Visitor
+    participant App as Iftar Plate
+    participant API
+    Visitor->>App: Enter a meal and city or ZIP
+    Visitor->>App: Choose plate source and optional pickup date
+    App->>API: Request matching free pickup listings
+    API-->>App: Available listings and approximate ZIP centers
+    alt List view
+        App-->>Visitor: Show matching meal cards
+        opt More results available
+            Visitor->>App: Load more
+            App->>API: Request the next page
+            API-->>App: Return the next matching listings
+        end
+    else Map view
+        App-->>Visitor: Show ZIP markers and matching meals
+        Visitor->>App: Move the map or select a ZIP marker
+        App-->>Visitor: Show listings in view or in the selected ZIP
+    end

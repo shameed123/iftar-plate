@@ -57,11 +57,14 @@ const initial = {
 };
 
 function MethodOptions({ value, onChange, labels }: { value: PickupMethod; onChange: (value: PickupMethod) => void; labels: Record<PickupMethod, string> }) {
-  return <>{methods.map((method) => <Pressable key={method} accessibilityRole="radio" aria-checked={value === method} accessibilityState={{ checked: value === method }}
-    onPress={() => onChange(method)} style={[s.radio, value === method && s.checked]}>
-    <Icon name={value === method ? 'radio-button-on-outline' : 'radio-button-off-outline'} color={c.rust} />
-    <Type variant="label">{labels[method]}</Type>
-  </Pressable>)}</>;
+  return <>{methods.map((method) => {
+    const selected = value === method;
+    return <Pressable key={method} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected }}
+      onPress={() => onChange(method)} style={[s.radio, selected && s.checked]}>
+      <Icon name={selected ? 'radio-button-on-outline' : 'radio-button-off-outline'} color={selected ? c.rust : c.inactiveInk} />
+      <Type variant="label" style={{ color: selected ? c.ink : c.inactiveText }}>{labels[method]}</Type>
+    </Pressable>;
+  })}</>;
 }
 
 function PickupSummary({ icon, label, value, expanded, onPress, children, ref }: {
@@ -341,9 +344,9 @@ export default function OfferScreen() {
               {commonAllergens.map((allergen) => {
                 const selected = form.allergenStatus === 'known' && form.allergenSelections.includes(allergen);
                 return <Pressable key={allergen} accessibilityRole="checkbox" aria-checked={selected} accessibilityState={{ checked: selected }}
-                  onPress={() => toggleAllergen(allergen)} style={[s.chip, selected && s.selectedChip]}>
+                  onPress={() => toggleAllergen(allergen)} style={[s.chip, selected && glass.selected]}>
                   {selected ? <Icon name="checkmark" size={15} /> : null}
-                  <Type variant="label">{allergen}</Type>
+                  <Type variant="label" style={{ color: selected ? c.ink : c.inactiveText }}>{allergen}</Type>
                 </Pressable>;
               })}
             </View>
@@ -375,7 +378,6 @@ const s = StyleSheet.create({
   timeField: { flexGrow: 1, flexBasis: 155 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { ...glass.control, ...glass.frost, minHeight: 40, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  selectedChip: glass.selected,
   radio: { ...glass.control, ...glass.frost, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 11, paddingHorizontal: 10 },
   pickupSummary: { ...glass.control, borderRadius: 12 },
   summaryButton: { ...common.row, gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },

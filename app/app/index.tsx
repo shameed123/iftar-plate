@@ -232,7 +232,7 @@ function ListingBrowse({ donating }: { donating: boolean }) {
           return <Pressable key={value} accessibilityRole="radio" aria-checked={selected} accessibilityState={{ checked: selected }}
             accessibilityLabel={label} onPress={() => changePickupSource(value)} style={({ pressed }) => [s.sourceOption, pressed && s.sourcePressed]}>
             <View aria-hidden style={[s.sourceCircle, selected && s.sourceCircleSelected]}>
-              {selected ? <View style={s.sourceDot} /> : null}
+              <View style={[s.sourceDot, selected && s.sourceDotSelected]} />
             </View>
             <Type variant="small" style={[s.sourceLabel, selected && s.sourceLabelSelected]}>{label}</Type>
           </Pressable>;
@@ -325,10 +325,11 @@ const s = StyleSheet.create({
   sourceLine: { position: 'absolute', start: '16.667%', end: '16.667%', top: 14, height: 2, borderRadius: 1, backgroundColor: `${c.gold}65` },
   sourceOption: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5 },
   sourcePressed: { opacity: 0.7 },
-  sourceCircle: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: c.gold, backgroundColor: c.surface,
+  sourceCircle: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: '#DFD8CE', backgroundColor: '#F8F5F1',
     alignItems: 'center', justifyContent: 'center' },
   sourceCircleSelected: { borderColor: c.rust, backgroundColor: c.peach, boxShadow: `0 0 0 3px ${c.gold}34` },
-  sourceDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.rust },
+  sourceDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#989898' },
+  sourceDotSelected: { backgroundColor: c.rust },
   sourceLabel: { textAlign: 'center' },
   sourceLabelSelected: { color: c.rust, fontFamily: font.bold },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },

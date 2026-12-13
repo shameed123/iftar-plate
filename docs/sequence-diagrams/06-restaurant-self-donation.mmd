@@ -1,0 +1,15 @@
+sequenceDiagram
+    actor Restaurant
+    participant App as Iftar Plate
+    participant API
+    actor Guest
+    Restaurant->>App: Choose Donate them myself and publish
+    App->>API: Submit the restaurant listing and donation choice
+    API->>API: Save the listing and full-batch donation together
+    API-->>App: Confirm that all plates are available for free pickup
+    Guest->>App: Find the listing under Restaurants only
+    App->>API: Reserve available plates
+    API-->>App: Confirm reservation and enable private pickup details
+    Guest->>Restaurant: Collect plates during the pickup window
+    Restaurant->>App: Mark reservation picked up in My Listings
+    App->>API: Record completed pickup
