@@ -6,7 +6,9 @@ Iftar Plate helps neighbors share free iftar meals during Ramazan. Households ca
 
 ## Demo
 
-[Watch the Iftar Plate demo](docs/demo/iftar-plate.mp4)
+https://github.com/user-attachments/assets/1b841dbe-f9e2-4045-9d6f-377cd8985212
+
+[MP4 file](docs/demo/iftar-plate.mp4)
 
 ## Features
 
