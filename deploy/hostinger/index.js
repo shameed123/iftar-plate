@@ -53,6 +53,10 @@ async function start() {
   for (const path of ['/', '/account', '/activity', '/offer', '/plate/:id']) {
     app.get(path, (c) => c.html(index, 200, { 'Cache-Control': 'no-cache' }));
   }
+  app.use('/iftar-plate-demo.vtt', async (c, next) => {
+    await next();
+    if (c.res.ok) c.header('Content-Type', 'text/vtt; charset=utf-8');
+  });
   app.use('*', serveStatic({ root: webRoot }));
 
   const server = serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) }, (info) => {

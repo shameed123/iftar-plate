@@ -1,14 +1,23 @@
 import { Image } from 'expo-image';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { browseView } from '../api';
+import { useDemoOffer } from '../demo-offer';
 import { common, c, font, glass } from '../theme';
+import { AppHelp, DemoOffer } from './app-help';
 import { Geometry, GlassBackdrop } from './decor';
+import { DemoVideo } from './demo-video';
 import { FrostedView, GlassScene } from './frosted-view';
-import { art, Brand, Button, Icon, IconButton, IconLabel, Type, type IconName } from './ui';
+import { art, Brand, Button, Icon, IconButton, Type, type IconName } from './ui';
+
+const desktopPadding = 42;
+const desktopLayoutMaxWidth = 1198;
+const webScrollBoundary: ViewStyle & { overscrollBehavior?: 'contain' } = Platform.OS === 'web'
+  ? { overscrollBehavior: 'contain' }
+  : {};
 
 const tabs = [
   { label: 'Browse', route: '/', view: 'pickup', icon: 'compass-outline', activeIcon: 'compass' },
@@ -17,22 +26,38 @@ const tabs = [
   { label: 'Activity', route: '/activity', icon: 'calendar-outline', activeIcon: 'calendar' },
 ] as const;
 
-const howItWorks = [
-  { icon: 'compass-outline', title: 'Find a meal.', detail: 'Browse free iftar plates from neighbors and restaurants.' },
-  { icon: 'bag-check-outline', title: 'Reserve your plates.', detail: 'Choose how many you need. Your pickup details appear once you reserve.' },
-  { icon: 'restaurant-outline', title: 'Share an extra plate.', detail: 'Set the pickup time and tell guests whether to ring the bell.' },
-  { icon: 'heart-outline', title: 'Donate a restaurant plate.', detail: 'Use simulated checkout to make a plate available for a guest to reserve.' },
-] as const;
-
 function StoreControl({ title, icon, url }: { title: string; icon: IconName; url?: string }) {
-  return <Pressable accessibilityRole={url ? 'link' : 'button'} accessibilityLabel={url ? title : `${title}, coming soon`}
-    disabled={!url} onPress={() => { if (url) void Linking.openURL(url); }} style={[s.store, !url && s.storeDisabled]}>
-    <Icon name={icon} color={url ? '#FFF9EE' : c.disabledInk} size={25} />
+  const badge = <>
+    <Icon name={icon} color={c.white} size={25} />
     <View>
-      <Type style={[s.storeCaption, !url && s.storeDisabledText]}>{url ? 'Available on' : 'Coming soon on'}</Type>
-      <Type style={[s.storeTitle, !url && s.storeDisabledText]}>{title}</Type>
+      <Type style={[s.storeCaption, !url && s.storeSoonCaption]}>{url ? 'Available on' : 'Coming soon'}</Type>
+      <Type style={s.storeTitle}>{title}</Type>
     </View>
-  </Pressable>;
+  </>;
+
+  return url
+    ? <Pressable accessibilityRole="link" accessibilityLabel={title} onPress={() => { void Linking.openURL(url); }} style={s.store}>{badge}</Pressable>
+    : <View accessible accessibilityLabel={`${title}, coming soon`} style={[s.store, s.storeComingSoon]}>{badge}</View>;
+}
+
+function TryLiveCallout({ arrowWidth }: { arrowWidth: number }) {
+  function focusMealSearch() {
+    const search = document.getElementById('live-meal-search');
+    search?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    search?.focus({ preventScroll: true });
+  }
+
+  return <View style={s.liveCallout}>
+    <Pressable accessibilityRole="button" onPress={focusMealSearch}
+      style={({ pressed }) => [s.liveButton, pressed && s.liveButtonPressed]}>
+      <Type variant="sub" style={s.liveLabel}>Try it now live</Type>
+    </Pressable>
+    <Svg style={s.liveArrow} width={arrowWidth} height={90} viewBox="0 0 112 92" pointerEvents="none" aria-hidden>
+      <Path d="M6 74 C30 70 37 45 62 30 C74 23 86 22 96 22 H104 M86 9 L104 22 L86 35"
+        fill="none" stroke={c.rust} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M18 75 C36 67 44 51 57 43" fill="none" stroke={c.gold} strokeWidth={2.5} strokeLinecap="round" />
+    </Svg>
+  </View>;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -42,22 +67,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = Platform.OS === 'web' && width >= 940;
-  const [info, setInfo] = useState(false);
+  const [helpView, setHelpView] = useState<'guide' | 'demo' | null>(null);
+  const { showDemoOffer, dismissDemoOffer } = useDemoOffer();
   const selected = pathname === '/account' ? null : pathname.startsWith('/offer') ? '/offer' : pathname.startsWith('/activity') ? '/activity' : '/';
   const mode = browseView(view);
+  const isBrowseHome = pathname === '/' && mode === 'pickup';
+  const showBack = pathname !== '/' && pathname !== '/offer' && pathname !== '/activity';
+  const phoneWidth = desktop ? Math.min(464, width * .38) : width;
+  const compactBrand = showBack && phoneWidth < 370;
   const heroWidth = Math.min(width * .42, 570);
   const heroText = Math.min(83, Math.floor(heroWidth / 6.6));
+  const columnGap = Math.min(width - 2 * desktopPadding, desktopLayoutMaxWidth) * .08;
+  const googlePlayUrl = process.env.EXPO_PUBLIC_GOOGLE_PLAY_URL;
 
-  const phone = <View style={[s.phone, desktop && [s.frame, { width: Math.min(464, width * .38), height: Math.min(Math.max(height - 112, 585), 900) }]]}>
+  const phone = <View style={[s.phone, desktop && [s.frame, webScrollBoundary, { width: phoneWidth, height: Math.min(Math.max(height - 96, 280), 900) }]]}>
     <GlassScene>
       <FrostedView style={[s.appHeader, { paddingTop: desktop ? 12 : insets.top + 8 }]}>
-        <View style={s.brandRow}>
-          {pathname !== '/' && pathname !== '/offer' && pathname !== '/activity' ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
-          <Brand size={44} />
+        <View style={[s.brandRow, compactBrand && s.compactBrandRow]}>
+          {showBack ? <IconButton label="Back" name="chevron-back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : null}
+          <Brand size={compactBrand ? 32 : 44} titleSize={compactBrand ? 20 : 27} />
         </View>
-        <IconButton label="Account" name={pathname === '/account' ? 'person' : 'person-outline'} active={pathname === '/account'}
-          onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
+        <View style={s.headerActions}>
+          <IconButton label="Help" name="help-circle-outline" active={helpView !== null} onPress={() => setHelpView('guide')} />
+          <IconButton label="Account" name={pathname === '/account' ? 'person' : 'person-outline'} active={pathname === '/account'}
+            onPress={() => { if (pathname !== '/account') router.push('/account'); }} />
+        </View>
       </FrostedView>
+      {isBrowseHome && showDemoOffer ? <DemoOffer onSkip={dismissDemoOffer} onWatch={() => {
+        dismissDemoOffer();
+        setHelpView('demo');
+      }} /> : null}
       <View style={s.routes}>{children}</View>
       <FrostedView accessibilityRole="tablist" accessibilityLabel="Main navigation" style={[s.nav, { paddingBottom: desktop ? 7 : Math.max(insets.bottom, 7) }]}>
         {tabs.map((tab) => {
@@ -83,6 +122,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Pressable>;
         })}
       </FrostedView>
+      {helpView ? <AppHelp autoPlay={helpView === 'demo'} onClose={() => setHelpView(null)} onDemoEnded={dismissDemoOffer}
+        onBrowse={() => { setHelpView(null); router.replace('/'); }} /> : null}
     </GlassScene>
   </View>;
 
@@ -96,9 +137,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     </View>
     <View style={s.desktopHeader}>
       <Brand size={54} titleSize={35} />
-      <Button tone="outline" icon="information-circle-outline" label="How it works" onPress={() => setInfo(true)} style={s.infoButton} />
+      <Button tone="outline" icon="information-circle-outline" label="How it works" onPress={() => setHelpView('guide')} style={s.infoButton} />
     </View>
-    <View style={s.layout}>
+    <View style={[s.layout, { gap: columnGap }]}>
       <View style={[s.landing, { width: heroWidth }]}>
         <View style={[s.arch, { height: Math.min(heroWidth * .59, Math.max(210, height * .31)) }]}>
           <Image source={art.table} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel="A table set with chicken biryani, dates, and a Ramazan lantern" />
@@ -108,36 +149,32 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Type variant="title" style={[s.headline, s.headlineAccent, { fontSize: heroText, lineHeight: heroText * 1.05 }]}>An open table.</Type>
         </View>
         <Type style={s.intro}>Share a homemade iftar, donate a restaurant plate, or find a meal to break your fast.</Type>
-        <View style={s.stores}>
-          <StoreControl title="App Store" icon="logo-apple" url={process.env.EXPO_PUBLIC_APP_STORE_URL} />
-          <StoreControl title="Google Play" icon="logo-google-playstore" url={process.env.EXPO_PUBLIC_GOOGLE_PLAY_URL} />
-        </View>
-      </View>
-      {phone}
-    </View>
-    <Modal animationType="fade" visible={info} transparent onRequestClose={() => setInfo(false)}>
-      <View style={s.modalBackdrop}>
-        <FrostedView accessibilityViewIsModal style={s.modal}>
-          <View style={common.spread}>
-            <Type variant="sub">How it works</Type>
-            <IconButton label="Close how it works" name="close" onPress={() => setInfo(false)} />
+        <View style={[s.launchActions, heroWidth >= 530 && s.launchActionsWide]}>
+          {isBrowseHome ? <TryLiveCallout arrowWidth={columnGap - 7} /> : null}
+          <View style={s.storeGroup}>
+            {!googlePlayUrl ? <Type variant="label" style={s.storeAnnouncement}>Coming soon to the Play Store near you</Type> : null}
+            <View style={s.stores}>
+              <StoreControl title="App Store" icon="logo-apple" url={process.env.EXPO_PUBLIC_APP_STORE_URL} />
+              <StoreControl title="Google Play" icon="logo-google-playstore" url={googlePlayUrl} />
+            </View>
           </View>
-          {howItWorks.map((step) => <View key={step.title} style={s.step}>
-            <IconLabel icon={step.icon}>{step.title}</IconLabel>
-            <Type style={s.stepDetail}>{step.detail}</Type>
-          </View>)}
-          <Button icon="compass-outline" label="Browse plates" onPress={() => { setInfo(false); router.replace('/'); }} />
-        </FrostedView>
+        </View>
+        {isBrowseHome ? <View style={s.demoSection}>
+          <DemoVideo title="Iftar Plate demo" pauseForHelp={helpView !== null} onEnded={dismissDemoOffer} />
+        </View> : null}
       </View>
-    </Modal>
+      <aside aria-label="Live Iftar Plate app" style={{ position: 'sticky', top: 16, width: phoneWidth, alignSelf: 'flex-start' }}>
+        {phone}
+      </aside>
+    </View>
   </ScrollView>;
 }
 
 const s = StyleSheet.create({
   desktop: { flex: 1, backgroundColor: c.paper },
-  desktopContent: { flexGrow: 1, paddingHorizontal: 42, paddingTop: 18, paddingBottom: 24, position: 'relative' },
+  desktopContent: { flexGrow: 1, paddingHorizontal: desktopPadding, paddingTop: 18, paddingBottom: 24, position: 'relative' },
   desktopHeader: { width: '100%', maxWidth: 1294, alignSelf: 'center', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 },
-  layout: { flex: 1, width: '100%', maxWidth: 1198, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '8%', zIndex: 1 },
+  layout: { flex: 1, width: '100%', maxWidth: desktopLayoutMaxWidth, alignSelf: 'center', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', zIndex: 1 },
   landing: { gap: 16 },
   ornamentLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   cornerTop: { position: 'absolute', top: -88, left: -66, transform: [{ rotate: '20deg' }] },
@@ -147,17 +184,30 @@ const s = StyleSheet.create({
   headline: { letterSpacing: -3.3 },
   headlineAccent: { color: c.rust, fontFamily: font.italic },
   intro: { maxWidth: 550, fontSize: 24, lineHeight: 34, marginBottom: 7, color: c.muted },
+  launchActions: { gap: 14 },
+  launchActionsWide: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-end' },
+  storeGroup: { gap: 8, flexShrink: 1, minWidth: 0 },
+  storeAnnouncement: { color: c.ink, fontSize: 15 },
   stores: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138, boxShadow: 'inset 0 1px 0 #FFFDF84D, 0 4px 12px #69544626' },
-  storeDisabled: { ...glass.control, ...glass.frost },
-  storeDisabledText: { color: c.disabledText },
+  demoSection: { gap: 12 },
+  liveCallout: { alignSelf: 'flex-end', position: 'relative' },
+  liveArrow: { position: 'absolute', left: '100%', top: -40, marginLeft: 3 },
+  liveButton: { ...glass.primary, backgroundColor: c.rust, borderWidth: 1, borderRadius: 30, paddingVertical: 9, paddingHorizontal: 16,
+    boxShadow: 'inset 0 1px 0 #FFFDF83D, 0 7px 20px #9B3B2033' },
+  liveButtonPressed: { backgroundColor: '#7D2D19' },
+  liveLabel: { color: c.white, fontSize: 27, lineHeight: 36, textAlign: 'center' },
+  store: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#281D17', borderWidth: 1, borderColor: '#594034', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 13, minWidth: 138, boxShadow: 'inset 0 1px 0 #FFFDF84D, 0 4px 12px #69544626' },
+  storeComingSoon: { borderColor: '#B57D51' },
   storeCaption: { color: '#F5E6D1', fontSize: 10, lineHeight: 13 },
+  storeSoonCaption: { color: '#F9D099' },
   storeTitle: { color: c.white, fontFamily: font.bold, fontSize: 16, lineHeight: 20 },
   phone: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', backgroundColor: c.paper, overflow: 'hidden', width: '100%' },
   frame: { ...glass.frost, flexGrow: 0, flexShrink: 0, borderRadius: 51, borderWidth: 6, borderColor: '#FFF9EED9', boxShadow: '0 22px 56px #6954464D, 0 0 0 1px #BB782C38, inset 0 0 0 1px #69544626', backgroundColor: '#FAF4EA80' },
   routes: { flex: 1, minHeight: 0 },
   appHeader: { ...glass.chrome, paddingHorizontal: 16, paddingBottom: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: `${c.white}BF` },
   brandRow: { ...common.row, gap: 8 },
+  compactBrandRow: { gap: 5 },
+  headerActions: { ...common.row, gap: 7 },
   nav: { ...glass.chrome, flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.white, paddingTop: 7 },
   tab: { flex: 1, gap: 3, minHeight: 49, alignItems: 'center', justifyContent: 'center' },
   tabIcon: { width: 52, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -165,8 +215,4 @@ const s = StyleSheet.create({
   navLabel: { color: c.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 15, textAlign: 'center' },
   navLabelCompact: { fontSize: 11 },
   activeNavLabel: { color: c.rust },
-  modalBackdrop: { ...glass.frost, flex: 1, backgroundColor: glass.scrim, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modal: { ...glass.dialog, width: '100%', maxWidth: 440, padding: 22, borderRadius: 20, gap: 14 },
-  step: { gap: 2 },
-  stepDetail: { paddingLeft: 21 },
 });

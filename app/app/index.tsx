@@ -30,7 +30,7 @@ type BrowseResult = Partial<ListingPage> & {
   loadMoreError?: string;
 };
 
-function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, ...props }: Pick<TextInputProps, 'placeholder' | 'returnKeyType' | 'onSubmitEditing'> & {
+function SearchField({ label, placeholder, icon, value, onChangeText, inputRef, ...props }: Pick<TextInputProps, 'placeholder' | 'returnKeyType' | 'onSubmitEditing' | 'nativeID'> & {
   label: string;
   icon: IconName;
   value: string;
@@ -215,7 +215,7 @@ function ListingBrowse({ donating }: { donating: boolean }) {
         : 'Find a free iftar nearby, reserve your plates, and pick them up at the listed time.'} />
     <View style={s.searchFields}>
       <View style={s.searchRow}>
-        <SearchField label={searchRestaurants ? 'Meal or restaurant' : 'Meal'} placeholder={searchRestaurants ? 'Search by meal or restaurant' : 'Search by meal'} icon="search-outline" value={mealQuery}
+        <SearchField nativeID="live-meal-search" label={searchRestaurants ? 'Meal or restaurant' : 'Meal'} placeholder={searchRestaurants ? 'Search by meal or restaurant' : 'Search by meal'} icon="search-outline" value={mealQuery}
           returnKeyType="next" onSubmitEditing={() => locationInput.current?.focus()}
           onChangeText={(value) => { setMealQuery(value); setPinned(''); }} />
       </View>
