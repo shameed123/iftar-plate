@@ -49,7 +49,7 @@ export function DemoOffer({ onWatch, onSkip }: { onWatch: () => void; onSkip: ()
     <Type variant="label">New to Iftar Plate?</Type>
     <Type variant="small">Watch a quick walkthrough. It’s always available in Help.</Type>
     <View style={s.actions}>
-      <Button label="Watch demo" icon="play-outline" onPress={onWatch} />
+      <Button label="How it works" icon="play-outline" onPress={onWatch} />
       <Button label="Skip" tone="outline" onPress={onSkip} />
     </View>
   </FrostedView>;

@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { browseView, localDay, request, showError, type AvailableListing, type MapCenter } from '../src/api';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
@@ -319,6 +319,9 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   </ScrollView>;
 }
 
+const searchFocusColor = Platform.OS === 'web' ? '#D1A77F' : c.rust;
+const searchFocusHalo = Platform.OS === 'web' ? `${searchFocusColor}26` : searchFocusColor;
+
 const s = StyleSheet.create({
   searchFields: { gap: 7 },
   sourceOptions: { flexDirection: 'row', marginTop: 6 },
@@ -334,8 +337,16 @@ const s = StyleSheet.create({
   sourceLabelSelected: { color: c.rust, fontFamily: font.bold },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   search: { ...glass.control, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 13, paddingHorizontal: 12 },
-  searchFocused: { borderColor: c.rust, borderTopColor: c.rust, borderLeftColor: c.rust, boxShadow: `0 0 0 1px ${c.rust}` },
-  searchInput: { outlineWidth: 0, flex: 1, minWidth: 0, minHeight: 43, color: c.ink, fontFamily: font.body, fontSize: 15, paddingVertical: 5 },
+  searchFocused: {
+    borderColor: searchFocusColor, borderTopColor: searchFocusColor, borderLeftColor: searchFocusColor,
+    boxShadow: `0 0 0 1px ${searchFocusHalo}`,
+  },
+  searchInput: {
+    // Chromium can draw its automatic focus ring even with a zero outline width.
+    outlineStyle: Platform.OS === 'web' ? 'solid' : undefined,
+    outlineWidth: 0,
+    flex: 1, minWidth: 0, minHeight: 43, color: c.ink, fontFamily: font.body, fontSize: 15, paddingVertical: 5,
+  },
   heading: { color: c.rust, fontSize: 12, letterSpacing: 1.65 },
   reset: { color: c.rust },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 31, paddingHorizontal: 12 },
