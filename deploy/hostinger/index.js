@@ -2,8 +2,9 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { registerExpoGo } from './expo-go.js';
 import { refreshDemoOffers } from './refresh-demo.js';
 
 function configureDemo() {
@@ -32,10 +33,17 @@ function configureDemo() {
   process.env.NODE_ENV = 'production';
   process.env.BETTER_AUTH_URL = url.origin;
   process.env.WEB_ORIGINS = url.origin;
+  return url;
 }
 
 async function start() {
-  configureDemo();
+  const site = configureDemo();
+  const previewFile = new URL('./expo-go-manifests.json', import.meta.url);
+  const preview = existsSync(previewFile) ? JSON.parse(readFileSync(previewFile, 'utf8')) : null;
+  if (preview && preview.origin !== site.origin) {
+    throw new Error('Set BETTER_AUTH_URL to the HTTPS origin used to build the Expo Go preview.');
+  }
+  process.env.IFTAR_EXPO_GO_HOST = preview ? site.host : '';
   const { app: api } = await import('./server/routes.js');
   const { pool } = await import('./server/db/index.js');
   try {
@@ -48,6 +56,7 @@ async function start() {
   const webRoot = fileURLToPath(new URL('./public/', import.meta.url));
   const index = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
   const app = new Hono();
+  if (preview) registerExpoGo(app, preview.manifests, site.origin);
   app.all('/api', (c) => api.fetch(c.req.raw));
   app.all('/api/*', (c) => api.fetch(c.req.raw));
   for (const path of ['/', '/account', '/activity', '/offer', '/plate/:id']) {

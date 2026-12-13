@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 const currentOrigin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '';
-const isLocalWeb = typeof window !== 'undefined' && window.location.port === '8081';
+const isLocalWeb = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.port === '8081';
 export const apiURL = configuredUrl ?? (Platform.OS === 'web' && currentOrigin && !isLocalWeb
   ? currentOrigin
   : Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000');

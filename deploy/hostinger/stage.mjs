@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stageExpoGo } from './stage-expo-go.mjs';
 
 if (!process.argv[2]) throw new Error('Provide a directory for the Hostinger package.');
 if (process.env.NEON_BRANCH !== 'iftar-demo') throw new Error('Load api/.env.demo to package the demo.');
@@ -32,9 +33,11 @@ const skipped = new Set(['index.js', 'migrate.js', 'seed.js'].map((name) => join
 await Promise.all([
   writeFile(join(output, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`),
   writeFile(join(output, 'demo-target.sha256'), `${target}\n`),
-  ...['index.js', 'refresh-demo.js'].map((name) => copyFile(join(template, name), join(output, name))),
+  ...['index.js', 'refresh-demo.js', 'expo-go.js'].map((name) => copyFile(join(template, name), join(output, name))),
   copyFile(join(source, 'README-HOSTINGER.md'), join(output, 'README.md')),
   cp(apiDist, join(output, 'server'), { recursive: true, filter: (path) => !skipped.has(path) }),
   cp(join(source, 'api/data'), join(output, 'data'), { recursive: true }),
   cp(join(source, 'app/dist'), join(output, 'public'), { recursive: true }),
 ]);
+
+if (process.argv[3]) await stageExpoGo(process.argv[3], output, process.argv[4]);

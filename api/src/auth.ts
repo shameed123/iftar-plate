@@ -9,6 +9,8 @@ import { db } from './db/index.js';
 import { user, session, account, verification } from './db/schema.js';
 
 export const webOrigins = (process.env.WEB_ORIGINS ?? 'http://localhost:8081').split(',').map((url) => url.trim()).filter(Boolean);
+const expoGoHost = process.env.IFTAR_EXPO_GO_HOST ?? '';
+const expoGoOrigins = /^[a-z0-9.-]+(?::\d+)?$/i.test(expoGoHost) ? [`exp://${expoGoHost}`, `exps://${expoGoHost}`] : [];
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32) throw new Error('BETTER_AUTH_SECRET must be at least 32 characters');
 
@@ -54,6 +56,7 @@ export const auth = betterAuth({
   trustedOrigins: [
     ...webOrigins,
     'iftarplate://',
+    ...expoGoOrigins,
     ...(process.env.NODE_ENV === 'production' ? [] : ['exp://**']),
   ],
 });
