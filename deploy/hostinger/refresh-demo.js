@@ -41,6 +41,30 @@ const browseOffers = browseLocations.flatMap(({ city, state, zip, count }, locat
   }),
 );
 
+// Restaurant plates for the demo restaurant accounts. Each refresh lists them again for tomorrow,
+// with part of the batch donated by the restaurant so they appear in Browse and in Donate a plate.
+const sunsetKitchen = { email: 'restaurant@iftar.example', street: '121 N LaSalle St', city: 'Chicago', state: 'IL', zip: '60602',
+  notes: 'Demo listing only. This meal has no real pickup.' };
+const crescentTable = { email: 'crescent@iftar.example', street: '400 S State St', city: 'Chicago', state: 'IL', zip: '60605',
+  notes: 'Demo listing only. This meal has no real pickup.' };
+const willowbrookSpice = { email: 'willowbrook-spice@iftar.example', street: '110 Example Lane (Demo)', city: 'Houston', state: 'TX', zip: '77070',
+  notes: 'Fictional demo pickup. Ask at the counter for your Iftar Plate order.' };
+const cypressCreekGrill = { email: 'cypress-creek-grill@iftar.example', street: '220 Example Lane (Demo)', city: 'Houston', state: 'TX', zip: '77070',
+  notes: 'Fictional demo pickup. Ask for your Iftar Plate order at the takeout counter.' };
+
+const restaurantOffers = [
+  { ...sunsetKitchen, title: 'Sunset Kitchen Chicken Biryani', description: 'Chicken biryani with cucumber raita and dates.', price_cents: 850, quantity: 8, donated: 3, photo: 'biryani', allergens: '', starts: '17:45', ends: '19:30' },
+  { ...sunsetKitchen, title: 'Lemon Chicken Kabsa', description: 'Roasted lemon chicken, spiced rice, and cucumber salad.', price_cents: 950, quantity: 8, donated: 3, photo: null, allergens: '', starts: '17:45', ends: '19:30' },
+  { ...sunsetKitchen, title: 'Roasted Vegetable Pulao', description: 'Fragrant rice with roasted cauliflower, carrots, and herbed chickpeas.', price_cents: 700, quantity: 6, donated: 2, photo: null, allergens: '', starts: '17:45', ends: '19:30' },
+  { ...crescentTable, title: 'Beef Kofta with Herbed Rice', description: 'Grilled beef kofta, parsley rice, and tomato salad.', price_cents: 1050, quantity: 10, donated: 4, photo: null, allergens: '', starts: '17:45', ends: '19:30' },
+  { ...crescentTable, title: 'Chickpea Curry and Garlic Naan', description: 'Tomato chickpea curry with soft garlic naan and dates.', price_cents: 750, quantity: 8, donated: 2, photo: 'chana', allergens: '', starts: '17:45', ends: '19:30' },
+  { ...crescentTable, title: 'Lentil Soup with Za’atar Flatbread', description: 'Red lentil soup with lemon and warm za’atar flatbread.', price_cents: 650, quantity: 6, donated: 2, photo: 'lentil', allergens: '', starts: '17:45', ends: '19:30' },
+  { ...willowbrookSpice, title: 'Chicken Biryani with Cucumber Raita', description: 'Fragrant spiced chicken and basmati rice with cucumber raita and dates.', price_cents: 900, quantity: 12, donated: 3, photo: 'biryani', allergens: 'Contains milk.', starts: '17:30', ends: '19:00' },
+  { ...willowbrookSpice, title: 'Chana Masala with Garlic Naan', description: 'Chickpeas simmered with tomato, ginger, and cumin, served with garlic naan.', price_cents: 750, quantity: 10, donated: 2, photo: 'chana', allergens: 'Contains wheat and milk.', starts: '17:45', ends: '19:15' },
+  { ...cypressCreekGrill, title: 'Beef Kofta with Lemon Rice', description: 'Grilled beef kofta with lemon rice, cucumber salad, and tahini.', price_cents: 1050, quantity: 12, donated: 3, photo: null, allergens: 'Contains sesame.', starts: '17:45', ends: '19:15' },
+  { ...cypressCreekGrill, title: 'Red Lentil Soup with Toasted Pita', description: 'Red lentils simmered with cumin and lemon, served with toasted pita and dates.', price_cents: 650, quantity: 10, donated: 2, photo: 'lentil', allergens: 'Contains wheat.', starts: '18:00', ends: '19:30' },
+];
+
 export async function refreshDemoOffers(pool) {
   const client = await pool.connect();
   try {
@@ -106,6 +130,47 @@ export async function refreshDemoOffers(pool) {
         'Your labeled bag will be by the front door.'
       FROM inserted
     `, [JSON.stringify(browseOffers)]);
+
+    // Restaurant accounts that are missing from the demo database are skipped.
+    await client.query(`
+      WITH offers AS (
+        SELECT * FROM jsonb_to_recordset($1::jsonb) AS offer(
+          email text, street text, city text, state text, zip text, notes text, title text, description text,
+          price_cents integer, quantity integer, donated integer, photo text, allergens text, starts text, ends text
+        )
+      ), pickup_day AS (
+        SELECT date_trunc('day', now() AT TIME ZONE 'America/Chicago') + interval '1 day' AS tomorrow
+      ), inserted AS (
+        INSERT INTO listing (owner_id, restaurant_name, price_cents, title, description, allergens, allergen_status,
+          pickup_city, pickup_state, pickup_zip, starts_at, ends_at, time_zone, method, quantity, photo)
+        SELECT owner.id, profile.restaurant_name, offer.price_cents, offer.title, offer.description, offer.allergens,
+          CASE WHEN offer.allergens = '' THEN 'unknown' ELSE 'known' END, offer.city, offer.state, offer.zip,
+          (tomorrow + offer.starts::interval) AT TIME ZONE 'America/Chicago',
+          (tomorrow + offer.ends::interval) AT TIME ZONE 'America/Chicago',
+          'America/Chicago', 'knock', offer.quantity, offer.photo
+        FROM offers AS offer CROSS JOIN pickup_day
+        JOIN "user" AS owner ON owner.email = offer.email
+        JOIN profile ON profile.user_id = owner.id AND profile.restaurant_name IS NOT NULL
+        WHERE NOT EXISTS (
+          SELECT 1 FROM listing AS existing
+          WHERE existing.owner_id = owner.id AND existing.title = offer.title AND existing.pickup_zip = offer.zip
+            AND existing.ends_at > now() AND existing.canceled_at IS NULL
+        )
+        RETURNING id, owner_id, title, price_cents
+      ), matched AS (
+        SELECT inserted.id, inserted.owner_id, inserted.price_cents, offer.street, offer.city, offer.state, offer.zip,
+          offer.notes, offer.donated FROM inserted
+        JOIN "user" AS owner ON owner.id = inserted.owner_id
+        JOIN offers AS offer ON offer.email = owner.email AND offer.title = inserted.title
+      ), details AS (
+        INSERT INTO pickup_details (listing_id, address, structured_address, notes)
+        SELECT id, format('%s, %s, %s %s', street, city, state, zip),
+          jsonb_build_object('street', street, 'unit', '', 'city', city, 'state', state, 'zip', zip), notes
+        FROM matched
+      )
+      INSERT INTO sponsorship (listing_id, sponsor_id, quantity, price_cents, request_key)
+      SELECT id, owner_id, donated, price_cents, gen_random_uuid() FROM matched WHERE donated > 0
+    `, [JSON.stringify(restaurantOffers)]);
 
     await client.query('COMMIT');
   } catch (error) {

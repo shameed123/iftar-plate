@@ -7,7 +7,7 @@ import { PlatePhoto } from '../../src/components/plate-photo';
 import { PlateProgress } from '../../src/components/plate-progress';
 import { Button, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../../src/components/ui';
 import { formatMealTitle } from '../../src/meal-title';
-import { c, common, font, glass } from '../../src/theme';
+import { c, common, focusRing, font, glass, noFocusOutline } from '../../src/theme';
 import { FrostedView } from '../../src/components/frosted-view';
 
 function DetailRow({ icon, title, detail, warning }: { icon: IconName; title: string; detail?: string; warning?: string }) {
@@ -29,6 +29,7 @@ export default function PlateDetails() {
   const [quantityOverride, setQuantity] = useState<string>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [countFocused, setCountFocused] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [checkout, setCheckout] = useState<{ id: string; member: string; quantity: number; priceCents: number }>();
@@ -156,12 +157,13 @@ export default function PlateDetails() {
           <Type variant="small">{donating ? `${maxQuantity} to donate` : `${plate.remaining} available`}</Type></View>
         {priceCents !== null ? <Type variant="label">{platePrice(priceCents)} per plate</Type> : null}
         {!donating && plate.limit ? <Type variant="small">Limit {plate.limit} {plate.limit === 1 ? 'plate' : 'plates'} per person.</Type> : null}
-        <View style={s.stepper}>
+        <View style={[s.stepper, countFocused && focusRing]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Remove a plate" disabled={atMinimumQuantity}
             onPress={() => setQuantity(String(Math.max(1, amountSelected - 1)))} style={s.step}>
             <Icon name="remove" color={atMinimumQuantity ? c.disabledInk : c.ink} />
           </Pressable>
           <TextInput accessibilityLabel="Number of plates" keyboardType="number-pad" style={s.count} value={quantity}
+            onFocus={() => setCountFocused(true)} onBlur={() => setCountFocused(false)}
             onChangeText={(value) => setQuantity(value.replace(/\D/g, '').slice(0, 10))} />
           <Pressable accessibilityRole="button" accessibilityLabel="Add a plate" disabled={atMaximumQuantity}
             onPress={() => setQuantity(String(Math.min(maxQuantity, amountSelected + 1)))} style={s.step}>
@@ -197,5 +199,5 @@ const s = StyleSheet.create({
   totalAmount: { color: c.green },
   stepper: { ...common.row, ...glass.control, ...glass.frost, alignSelf: 'flex-start', borderRadius: 10 },
   step: { minWidth: 42, minHeight: 43, alignItems: 'center', justifyContent: 'center' },
-  count: { minWidth: 45, maxWidth: 86, textAlign: 'center', fontFamily: font.bold, fontSize: 18, color: c.ink },
+  count: { ...noFocusOutline, minWidth: 45, maxWidth: 86, textAlign: 'center', fontFamily: font.bold, fontSize: 18, color: c.ink },
 });

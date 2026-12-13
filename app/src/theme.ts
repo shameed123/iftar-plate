@@ -70,6 +70,16 @@ export const glass = {
   scrim: `${c.ink}66`,
 };
 
+// Shared focus treatment for every text box, matching the Browse search fields.
+export const focusColor = Platform.OS === 'web' ? '#D1A77F' : c.rust;
+const focusHalo = Platform.OS === 'web' ? `${focusColor}26` : focusColor;
+export const focusRing = {
+  borderColor: focusColor, borderTopColor: focusColor, borderLeftColor: focusColor,
+  boxShadow: `0 0 0 1px ${focusHalo}`,
+};
+// Chromium can draw its automatic focus ring even with a zero outline width.
+export const noFocusOutline = Platform.OS === 'web' ? { outlineStyle: 'solid' as const, outlineWidth: 0 } : {};
+
 export const common = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

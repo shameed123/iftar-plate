@@ -151,7 +151,10 @@ export default function OfferScreen() {
         setEditing(undefined);
         const times = saved?.lastPickup ? pickupClockTimes(saved.lastPickup) : initial;
         const { start, end } = times.start < times.end ? times : initial;
-        setForm({ ...initial, start, end, day: defaultPickupDay(new Date(), end, saved?.timeZone), address: saved?.address ?? emptyAddress });
+        setForm({
+          ...initial, start, end, day: defaultPickupDay(new Date(), end, saved?.timeZone), address: saved?.address ?? emptyAddress,
+          listingType: saved?.restaurantName ? 'restaurant' : 'community',
+        });
       }
     }).catch((err) => { if (!abort.signal.aborted) setLoadError(showError(err)); })
       .finally(() => {

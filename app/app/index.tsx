@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { browseView, localDay, request, showError, type AvailableListing, type MapCenter } from '../src/api';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
@@ -8,7 +8,7 @@ import { ScreenIntro } from '../src/components/screen-intro';
 import { ZipAreaMap } from '../src/components/neighborhood-map';
 import type { MapBounds } from '../src/components/street-map';
 import { Button, Field, Icon, IconButton, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
-import { c, common, font, glass } from '../src/theme';
+import { c, common, focusRing, font, glass, noFocusOutline } from '../src/theme';
 import { distanceInMiles, useBrowseLocation } from '../src/location';
 
 const displayOptions = [{ value: 'list', label: 'List', icon: 'list-outline' }, { value: 'map', label: 'Map', icon: 'map-outline' }] as const;
@@ -319,9 +319,6 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   </ScrollView>;
 }
 
-const searchFocusColor = Platform.OS === 'web' ? '#D1A77F' : c.rust;
-const searchFocusHalo = Platform.OS === 'web' ? `${searchFocusColor}26` : searchFocusColor;
-
 const s = StyleSheet.create({
   searchFields: { gap: 7 },
   sourceOptions: { flexDirection: 'row', marginTop: 6 },
@@ -337,14 +334,9 @@ const s = StyleSheet.create({
   sourceLabelSelected: { color: c.rust, fontFamily: font.bold },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   search: { ...glass.control, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 13, paddingHorizontal: 12 },
-  searchFocused: {
-    borderColor: searchFocusColor, borderTopColor: searchFocusColor, borderLeftColor: searchFocusColor,
-    boxShadow: `0 0 0 1px ${searchFocusHalo}`,
-  },
+  searchFocused: focusRing,
   searchInput: {
-    // Chromium can draw its automatic focus ring even with a zero outline width.
-    outlineStyle: Platform.OS === 'web' ? 'solid' : undefined,
-    outlineWidth: 0,
+    ...noFocusOutline,
     flex: 1, minWidth: 0, minHeight: 43, color: c.ink, fontFamily: font.body, fontSize: 15, paddingVertical: 5,
   },
   heading: { color: c.rust, fontSize: 12, letterSpacing: 1.65 },
