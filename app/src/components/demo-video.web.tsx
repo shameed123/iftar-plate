@@ -28,11 +28,11 @@ export function DemoVideo({ autoPlay = false, pauseForHelp = false, title, onEnd
     setInlineHeight(height);
   }
 
-  const player = <video ref={video} aria-label="Iftar Plate demo" src={videoUrl} poster={posterUrl} controls playsInline
+  const player = <video ref={video} aria-label={title ? `${title} video` : 'Iftar Plate demo'} src={videoUrl} poster={posterUrl} controls playsInline
     preload="none" autoPlay={autoPlay} onEnded={onEnded}
     style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', backgroundColor: c.ink, borderRadius: 16, boxShadow: '0 6px 18px #69544624' }}>
     <track kind="captions" src="/iftar-plate-demo.vtt" srcLang="en" label="English" />
-    <a href={videoUrl}>Download the Iftar Plate demo</a>
+    <a href={videoUrl}>Download {title ? 'the video' : 'the Iftar Plate demo'}</a>
   </video>;
 
   if (!title) return player;

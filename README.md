@@ -6,6 +6,8 @@ Iftar Plate helps neighbors share free iftar meals during Ramazan. Households ca
 
 ## Demo
 
+[Open Iftar Plate at iftarplate.com](https://iftarplate.com/)
+
 https://github.com/user-attachments/assets/1b841dbe-f9e2-4045-9d6f-377cd8985212
 
 [MP4 file](docs/demo/iftar-plate.mp4)
@@ -54,3 +56,5 @@ Read the [Iftar Plate PRD](PRD.md) for product requirements and sequence diagram
 ## Run Iftar Plate
 
 For local development, demo and production setup, or Expo Go, see the [startup guide](README-STARTUP.md).
+
+To build and deploy the hosted demo, see the [Hostinger deployment guide](README-HOSTINGER.md).
