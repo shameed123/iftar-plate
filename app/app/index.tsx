@@ -101,7 +101,6 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   if (city) params.set('city', city);
   if (activeZip) params.set('zip', activeZip);
   if (paged) params.set('paged', '1');
-  if (paged && !meal && !day && !donating && pickupSource === 'all') params.set('restaurantFirst', '1');
   const search = params.toString();
   const matchingResult = result?.search === search && result.mapSearch === mapSearch ? result : undefined;
   const plates = matchingResult?.listings ?? emptyListings;
@@ -185,11 +184,11 @@ function ListingBrowse({ donating }: { donating: boolean }) {
 
   const ordered = useMemo(() => {
     if (!nearbyPosition) return plates;
-    return plates.map((plate) => ({ plate, distance: distanceInMiles(nearbyPosition, plate.mapCenter) }))
-      .filter(({ distance }) => distance <= nearbyMiles)
-      .sort((a, b) => a.distance - b.distance)
-      .map(({ plate }) => plate);
-  }, [plates, nearbyPosition]);
+    const nearby = plates.map((plate) => ({ plate, distance: distanceInMiles(nearbyPosition, plate.mapCenter) }))
+      .filter(({ distance }) => distance <= nearbyMiles);
+    if (donating) nearby.sort((a, b) => a.distance - b.distance);
+    return nearby.map(({ plate }) => plate);
+  }, [plates, nearbyPosition, donating]);
   const mapListings = matchingResult?.mapListings ?? plates;
   const visibleBounds = display === 'map' && (!place || mapZipCenter || plates.some(({ mapCenter }) => mapCenter))
     ? mapBounds : undefined;

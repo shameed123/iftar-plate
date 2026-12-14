@@ -83,7 +83,6 @@ const searchInput = z.object({
   view: z.enum(['pickup', 'sponsor']).default('pickup'),
   source: z.enum(['all', 'restaurant', 'home']).optional(),
   restaurantOnly: z.literal('1').optional(),
-  restaurantFirst: z.literal('1').optional(),
   cursor: z.string().max(80).transform((value) => value.split('~')).pipe(z.tuple([z.iso.datetime(), z.uuid()])).optional(),
 });
 const registrationInput = z.object({

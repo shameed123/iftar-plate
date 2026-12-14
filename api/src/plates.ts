@@ -1,4 +1,4 @@
-import { and, eq, getTableName, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableName, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './db/index.js';
 import { listings, reservations, sponsorships } from './db/schema.js';
@@ -124,7 +124,7 @@ export async function lockListing(transaction: DbTransaction, id: string) {
 
 const listingPageSize = 25;
 
-export async function searchListings({ q, meal, city, zip, date, view, source, restaurantOnly, restaurantFirst }: {
+export async function searchListings({ q, meal, city, zip, date, view, source, restaurantOnly }: {
   q: string;
   meal: string;
   city: string;
@@ -133,8 +133,7 @@ export async function searchListings({ q, meal, city, zip, date, view, source, r
   view: 'pickup' | 'sponsor';
   source?: 'all' | 'restaurant' | 'home';
   restaurantOnly?: '1';
-  restaurantFirst?: '1';
-}, page?: { after?: [startsAt: string, id: string] }) {
+}, page?: { after?: [sortTime: string, id: string] }) {
   // Drizzle can strip table qualifiers in a single-table SELECT projection.
   const listingId = sql`${sql.identifier(getTableName(listings))}.${sql.identifier(listings.id.name)}`;
   const sponsored = sponsoredStock(listingId);
@@ -149,21 +148,19 @@ export async function searchListings({ q, meal, city, zip, date, view, source, r
   const pickupSource = source ?? (restaurantOnly ? 'restaurant' : 'all');
   const sourceFilter = view === 'sponsor' || pickupSource === 'restaurant' ? isNotNull(listings.priceCents)
     : pickupSource === 'home' ? community : undefined;
-  const order = restaurantFirst ? [community, listings.startsAt, listings.id] : [listings.startsAt, listings.id];
+  const newestFirst = view === 'pickup';
+  const sortTime = newestFirst ? listings.createdAt : listings.startsAt;
+  const order = newestFirst ? desc : asc;
   let afterFilter;
   if (after) {
-    const [startsAt, id] = after;
-    if (restaurantFirst) {
-      const cursor = db.select({ community }).from(listings).where(eq(listings.id, id));
-      afterFilter = sql`(${community}, ${listings.startsAt}, ${listings.id}) > (coalesce((${cursor}), false), ${startsAt}::timestamptz, ${id}::uuid)`;
-    } else {
-      afterFilter = sql`(${listings.startsAt}, ${listings.id}) > (${startsAt}::timestamptz, ${id}::uuid)`;
-    }
+    const [time, id] = after;
+    const comparison = newestFirst ? sql`<` : sql`>`;
+    afterFilter = sql`(${sortTime}, ${listings.id}) ${comparison} (${time}::timestamptz, ${id}::uuid)`;
   }
-  const cursorStart = page
-    ? sql<string>`to_char(${listings.startsAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+  const cursorTime = page
+    ? sql<string>`to_char(${sortTime} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
     : sql<null>`null`;
-  const query = db.select({ ...listingSelection, remaining: stock, cursorStart }).from(listings)
+  const query = db.select({ ...listingSelection, remaining: stock, cursorTime }).from(listings)
     .where(and(
       isNull(listings.canceledAt),
       gt(listings.endsAt, new Date()),
@@ -175,12 +172,12 @@ export async function searchListings({ q, meal, city, zip, date, view, source, r
       cityText ? sql`position(${cityText} in lower(concat_ws(' ', ${listings.pickupCity}, ${listings.pickupState}))) > 0` : undefined,
       date ? sql`(${listings.startsAt} at time zone ${listings.timeZone})::date = ${date}::date` : undefined,
       afterFilter,
-    )).orderBy(...order);
+    )).orderBy(order(sortTime), order(listings.id));
   const results = await (page ? query.limit(listingPageSize + 1) : query);
   const hasMore = !!page && results.length > listingPageSize;
   if (hasMore) results.pop();
   const last = results.at(-1);
-  const matches = results.map(({ cursorStart, ...listing }) => ({ ...listing, mapCenter: zipCenter(listing.pickupZip) }));
+  const matches = results.map(({ cursorTime, ...listing }) => ({ ...listing, mapCenter: zipCenter(listing.pickupZip) }));
   if (!page) return matches;
-  return { listings: matches, nextCursor: hasMore && last ? `${last.cursorStart}~${last.id}` : null };
+  return { listings: matches, nextCursor: hasMore && last ? `${last.cursorTime}~${last.id}` : null };
 }
