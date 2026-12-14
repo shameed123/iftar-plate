@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type PressableInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type PressableInstance } from 'react-native';
 import { ApiError, auth, commonAllergens, emptyAddress, localDay, methodLabel, pickupDay, pickupTime, request, returnLabel, showError, type AddressProfile, type DetailedListing, type PickupMethod } from '../src/api';
 import { AddressFields } from '../src/components/address-fields';
 import { DateTimeField } from '../src/components/date-time-field';
@@ -8,9 +8,10 @@ import { FrostedView } from '../src/components/frosted-view';
 import { ScreenIntro } from '../src/components/screen-intro';
 import { Button, Field, Icon, IconLabel, Loading, Note, Segments, Type, type IconName } from '../src/components/ui';
 import { formatMealTitle } from '../src/meal-title';
-import { c, common, font, glass } from '../src/theme';
+import { c, common, focusRing, font, glass, noFocusOutline } from '../src/theme';
 
 const methods = ['door', 'knock'] as const;
+const maxPlateCount = 2147483647;
 
 type PickupWindow = Pick<DetailedListing, 'startsAt' | 'endsAt' | 'timeZone'>;
 type OfferProfile = AddressProfile & { lastPickup?: PickupWindow | null };
@@ -92,6 +93,39 @@ function OfferSection({ icon, title, children }: { icon: IconName; title: string
   return <View style={s.section}>
     <IconLabel icon={icon} variant="sub">{title}</IconLabel>
     <View style={s.sectionBody}>{children}</View>
+  </View>;
+}
+
+function QuantityField({ label, value, onChange, hint, placeholder, min = 1, max = maxPlateCount }: {
+  label: string; value: string; onChange: (value: string) => void; hint?: string; placeholder?: string; min?: number; max?: number;
+}) {
+  const [focused, setFocused] = useState(false);
+  const count = Number(value);
+  const atMin = count <= min;
+  const atMax = count >= max;
+
+  function stepBy(delta: number) {
+    const next = Math.min(max, Math.max(min, count + delta));
+    onChange(next === 0 ? '' : String(next));
+  }
+
+  return <View style={s.quantityField}>
+    <Type variant="label">{label}</Type>
+    <View style={[s.stepper, focused && focusRing]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${label.toLowerCase()}`} disabled={atMin}
+        onPress={() => stepBy(-1)} style={({ pressed }) => [s.step, pressed && s.stepPressed]}>
+        <Icon name="remove" color={atMin ? c.disabledInk : c.ink} />
+      </Pressable>
+      <TextInput accessibilityLabel={label} keyboardType="number-pad" maxLength={10} value={value}
+        placeholder={placeholder} placeholderTextColor={c.muted} style={s.count}
+        onChangeText={(input) => onChange(input.replace(/\D/g, ''))}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${label.toLowerCase()}`} disabled={atMax}
+        onPress={() => stepBy(1)} style={({ pressed }) => [s.step, pressed && s.stepPressed]}>
+        <Icon name="add" color={atMax ? c.disabledInk : c.ink} />
+      </Pressable>
+    </View>
+    {hint ? <Type variant="small">{hint}</Type> : null}
   </View>;
 }
 
@@ -210,7 +244,7 @@ export default function OfferScreen() {
           return;
         }
         const servingCount = Number(peopleServedPerPlate);
-        if (!/^\d+$/.test(peopleServedPerPlate) || servingCount < 1 || servingCount > 2147483647) {
+        if (!/^\d+$/.test(peopleServedPerPlate) || servingCount < 1 || servingCount > maxPlateCount) {
           setError('People served per plate must be a positive whole number.');
           return;
         }
@@ -255,10 +289,15 @@ export default function OfferScreen() {
     setChangingPickupMethod(false);
     if (Platform.OS === 'web') pickupMethodButton.current?.focus();
   }} labels={methodLabel} />;
-  const quantityFields = <View style={s.row}>
-    <View style={s.flex}><Field label="Total plates" keyboardType="number-pad" maxLength={10} value={form.quantity} onChangeText={(v) => change('quantity', v.replace(/\D/g, ''))}
-      hint={availabilityOnly ? `Minimum ${Math.max(1, editing.committedQuantity)} for ${restaurant ? 'donations' : 'reservations and pickups'}.` : undefined} /></View>
-    <View style={s.flex}><Field label="Limit per person" placeholder="No limit" keyboardType="number-pad" maxLength={10} value={form.limit} onChangeText={(v) => change('limit', v.replace(/\D/g, ''))}
+  const committedMinimum = availabilityOnly ? Math.max(1, editing.committedQuantity) : 1;
+  const totalPlates = Number(form.quantity);
+  const perPersonLimit = Number(form.limit);
+  const minimumTotal = perPersonLimit <= Math.min(totalPlates, maxPlateCount) ? Math.max(committedMinimum, perPersonLimit) : committedMinimum;
+  const quantityFields = <View style={s.quantityRow}>
+    <View style={s.quantityColumn}><QuantityField label="Total plates" value={form.quantity} onChange={(v) => change('quantity', v)} min={minimumTotal}
+      hint={availabilityOnly ? `Minimum ${committedMinimum} for ${restaurant ? 'donations' : 'reservations and pickups'}.` : undefined} /></View>
+    <View style={s.quantityColumn}><QuantityField label="Limit per person" value={form.limit} onChange={(v) => change('limit', v)}
+      placeholder="No limit" min={0} max={Math.min(totalPlates, maxPlateCount)}
       hint={availabilityOnly ? 'Applies to future reservations.' : undefined} /></View>
   </View>;
   return <KeyboardAvoidingView style={common.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -292,8 +331,8 @@ export default function OfferScreen() {
         </> : <OfferSection icon="restaurant-outline" title="Meal">
           <Field label="Meal name" placeholder="e.g. Chicken Biryani and Raita" maxLength={100} value={form.title} onChangeText={(v) => change('title', v)} />
           <Field label="What’s included? (optional)" placeholder="Tell people what’s in each plate." multiline maxLength={600} value={form.description} onChangeText={(v) => change('description', v)} />
-          <Field label="People served per plate" keyboardType="number-pad" maxLength={10}
-            value={form.peopleServedPerPlate} onChangeText={(v) => change('peopleServedPerPlate', v)} />
+          <QuantityField label="People served per plate"
+            value={form.peopleServedPerPlate} onChange={(v) => change('peopleServedPerPlate', v)} />
           {restaurant ? <Field label="Price per plate (USD)" placeholder="8.00" keyboardType="decimal-pad" maxLength={6}
             value={form.price} onChangeText={(value) => change('price', value.replace(/[^\d.]/g, ''))} /> : null}
           {quantityFields}
@@ -375,7 +414,13 @@ const s = StyleSheet.create({
   hidden: { display: 'none' },
   section: { gap: 8 },
   sectionBody: { borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 11, gap: 14 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  quantityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quantityColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 154, minWidth: 0 },
+  quantityField: { gap: 5 },
+  stepper: { ...common.row, ...glass.control, ...glass.frost, borderRadius: 12, borderCurve: 'continuous' },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderCurve: 'continuous' },
+  stepPressed: { backgroundColor: glass.tint },
+  count: { ...noFocusOutline, flex: 1, minWidth: 0, minHeight: 44, textAlign: 'center', fontFamily: font.bold, fontSize: 16, color: c.ink },
   flex: { flex: 1 },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   timeField: { flexGrow: 1, flexBasis: 155 },
