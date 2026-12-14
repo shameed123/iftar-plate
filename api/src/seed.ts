@@ -25,13 +25,13 @@ async function demoUser(email: string, name: string) {
 try {
   const hostId = await demoUser('host@iftar.example', 'Amina');
   const guestId = await demoUser('guest@iftar.example', 'Guest');
-  const demoProfiles = [
-    { id: hostId, street: '121 N LaSalle St', zip: '60602' },
-    { id: guestId, street: '400 S State St', zip: '60605' },
-  ];
-  await Promise.all(demoProfiles.map(async ({ id, street, zip }) => {
-    if (!await findProfile(id)) await storeAddress(id, await verifyAddress({ street, zip, unit: '', city: 'Chicago', state: 'IL' }));
-  }));
+  const demoUserIds = [hostId, guestId];
+  const existingProfiles = await Promise.all(demoUserIds.map(findProfile));
+  const missingProfiles = demoUserIds.filter((_, index) => !existingProfiles[index]);
+  if (missingProfiles.length) {
+    const demoAddress = await verifyAddress({ street: '20215 Chasewood Park Dr', unit: '', city: 'Houston', state: 'TX', zip: '77070' });
+    await Promise.all(missingProfiles.map((id) => storeAddress(id, demoAddress)));
+  }
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: pilotTimeZone, dateStyle: 'short' });
   const tomorrow = new Date(Date.now() + 86_400_000);
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: pilotTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(tomorrow);

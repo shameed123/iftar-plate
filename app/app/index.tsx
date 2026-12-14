@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { browseView, localDay, request, showError, type AvailableListing, type MapCenter } from '../src/api';
+import { auth, browseView, localDay, request, showError, type AddressProfile, type AvailableListing, type MapCenter } from '../src/api';
 import { FrostedView } from '../src/components/frosted-view';
 import { PlateCard } from '../src/components/listing-card';
 import { ScreenIntro } from '../src/components/screen-intro';
@@ -57,13 +57,16 @@ export default function BrowseScreen() {
 
 function ListingBrowse({ donating }: { donating: boolean }) {
   const router = useRouter();
+  const session = auth.useSession();
+  const actor = donating ? undefined : session.data?.user.id;
   const { source, restaurantOnly: restaurantFilter } = useLocalSearchParams<{ source?: string; restaurantOnly?: string }>();
   const pickupSource = source === 'restaurant' || source === 'home' ? source : !source && restaurantFilter === '1' ? 'restaurant' : 'all';
   const searchRestaurants = donating || pickupSource === 'restaurant';
   const { position, locationMessage, locating, useCurrentLocation, clearLocation } = useBrowseLocation();
   const locationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [mealQuery, setMealQuery] = useState('');
-  const [locationQuery, setLocationQuery] = useState('');
+  const [locationOverride, setLocationOverride] = useState<string>();
+  const [profileLocation, setProfileLocation] = useState<{ actor: string; zip: string }>();
   const [donationNearby, setDonationNearby] = useState(false);
   const [display, setDisplay] = useState<'list' | 'map'>('list');
   const [day, setDay] = useState('');
@@ -77,12 +80,16 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   const moreRequest = useRef<AbortController | null>(null);
   const [zipLookup, setZipLookup] = useState<{ zip: string; center: MapCenter | null }>();
   const [refresh, setRefresh] = useState(0);
+  const savedZip = profileLocation?.actor === actor ? profileLocation?.zip : undefined;
+  const waitingForZip = !donating && locationOverride === undefined &&
+    (actor ? savedZip === undefined : session.isPending);
+  const locationQuery = locationOverride ?? savedZip ?? '';
   const meal = mealQuery.trim();
   const place = locationQuery.trim();
   const activeZip = zipPattern.test(place) ? place : '';
   const city = activeZip ? '' : place;
   const useLocation = !donating || donationNearby;
-  const nearbyPosition = useLocation && !place ? position : undefined;
+  const nearbyPosition = useLocation && !place && !waitingForZip ? position : undefined;
   const locatingNearby = useLocation && locating && !place;
   const paged = display === 'list' && !place && !nearbyPosition;
   const params = new URLSearchParams();
@@ -99,12 +106,26 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   const matchingResult = result?.search === search && result.mapSearch === mapSearch ? result : undefined;
   const plates = matchingResult?.listings ?? emptyListings;
   const error = matchingResult?.error;
-  const loading = !matchingResult || locatingNearby;
+  const loading = waitingForZip || !matchingResult || locatingNearby;
   const mapZip = display === 'map' ? activeZip : '';
   const mapZipLookup = zipLookup?.zip === mapZip ? zipLookup : undefined;
   const mapZipCenter = mapZip ? mapZipLookup?.center ?? plates.find((plate) => plate.mapCenter)?.mapCenter ?? undefined : undefined;
 
   useFocusEffect(useCallback(() => {
+    if (!actor) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void request<AddressProfile | null>('/profile', { signal }).then((profile) => {
+      const zip = profile?.address.zip ?? '';
+      if (!signal.aborted) setProfileLocation({ actor, zip: zipPattern.test(zip) ? zip : '' });
+    }).catch(() => {
+      if (!signal.aborted) setProfileLocation({ actor, zip: '' });
+    });
+    return () => controller.abort();
+  }, [actor]));
+
+  useFocusEffect(useCallback(() => {
+    if (waitingForZip) return;
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(async () => {
@@ -126,7 +147,7 @@ function ListingBrowse({ donating }: { donating: boolean }) {
       moreRequest.current?.abort();
       moreRequest.current = null;
     };
-  }, [search, mapSearch, meal, city, paged, refresh]));
+  }, [search, mapSearch, meal, city, paged, refresh, waitingForZip]));
 
   async function loadMore() {
     if (!matchingResult?.listings || !matchingResult.nextCursor || moreRequest.current) return;
@@ -193,17 +214,19 @@ function ListingBrowse({ donating }: { donating: boolean }) {
   }
 
   function reset() {
-    setMealQuery(''); setLocationQuery(''); setDay(''); setPinned('');
+    setMealQuery(''); setDay('');
+    changeLocation('');
     if (!donating && pickupSource !== 'all') changePickupSource('all');
   }
 
   function changeLocation(value: string) {
-    setLocationQuery(value);
+    setLocationOverride(value);
     setPinned('');
+    if (actor && !value.trim()) clearLocation();
   }
 
   function searchNearby() {
-    setLocationQuery('');
+    setLocationOverride('');
     setPinned('');
     if (donating) setDonationNearby(true);
     if (!position) void useCurrentLocation();
@@ -247,13 +270,13 @@ function ListingBrowse({ donating }: { donating: boolean }) {
     }} />
     {nearbyPosition ? <View style={common.spread}>
       <IconLabel icon="navigate-outline" variant="small">{display === 'map' ? 'Using your location' : `Within about ${nearbyMiles} miles`}</IconLabel>
-      <Pressable accessibilityRole="button" onPress={() => { clearLocation(); setPinned(''); }}>
+      <Pressable accessibilityRole="button" onPress={() => { setLocationOverride(''); clearLocation(); setPinned(''); }}>
         <Type variant="label" style={s.reset}>Show all locations</Type>
       </Pressable>
     </View> : <View style={common.spread}>
       <Button label={locatingNearby ? 'Finding your location…' : 'Use my location'} tone="outline" icon="navigate-outline"
         disabled={locatingNearby} onPress={searchNearby} />
-      {!place && !locatingNearby ? <Type variant="small">All locations</Type> : null}
+      {!place && !locatingNearby && !waitingForZip ? <Type variant="small">All locations</Type> : null}
     </View>}
     {useLocation && locationMessage && !place ? <Note>{locationMessage}</Note> : null}
     {day || place ? <View style={common.spread}>
