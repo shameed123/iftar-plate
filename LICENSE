@@ -1,0 +1,16 @@
+Iftar Plate Proprietary Source Code Notice
+All rights reserved.
+
+The original Iftar Plate source code in this repository is proprietary.
+
+Judges assigned to review the Iftar Plate submission may inspect, copy locally,
+and run the code solely to evaluate the submission during the judging period.
+
+Except as permitted by applicable law, GitHub's Terms of Service, or the judging
+permission above, prior written permission from the copyright holder is required
+to copy, modify, distribute, or use any part of the original source code. This
+includes incorporating any part into another project, whether commercial or
+noncommercial.
+
+Third-party materials remain subject to their own licenses. See
+api/data/zip-cities.LICENSE.md for the GeoNames postal data attribution.

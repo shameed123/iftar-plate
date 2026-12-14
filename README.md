@@ -58,3 +58,7 @@ Read the [Iftar Plate PRD](PRD.md) for product requirements and sequence diagram
 For local development, demo and production setup, or Expo Go, see the [startup guide](README-STARTUP.md).
 
 To build and deploy the hosted demo, see the [Hostinger deployment guide](README-HOSTINGER.md).
+
+## License
+
+Iftar Plate's original source code is proprietary. All rights reserved. Judges may review and run the code solely to evaluate the submission. Reuse in another project requires prior written permission from the copyright holder. See [LICENSE](LICENSE).
